@@ -40,3 +40,21 @@ Required payload: `schedule` with `id` and `assignment_count`. Include a stable 
 - Audit log: record all three event types with event time and actor, plus enough event-specific facts to explain the change without storing secrets.
 
 `Booking` already has the fields needed for its event payload. The current repository does not yet contain schedule persistence or publishing code, so map `schedule.id`, optional versioning, and the notification audience to that implementation before wiring its publisher.
+
+## Publisher integration points
+
+- Booking creation: `BookingService.create()` saves through `BookingRepository.add()`, which commits before returning. Build and dispatch `BookingCreated` only after that call succeeds.
+- Booking cancellation: `BookingService.cancel()` commits through `BookingRepository.save()`. Build and dispatch `BookingCancelled` only after the save succeeds. Preserve the distinction between the booking owner (`booking.user_id`) and the actor (`user.id`).
+- Schedule publication: integrate at the schedule service's successful commit boundary. No schedule publishing service or endpoint is present in this checkout yet; the schedule owner must provide the integration point and confirm the fields before implementation.
+
+## Contract acceptance checks
+
+Milestone 1 is ready for implementation when the team agrees that:
+
+1. The three event names, envelope fields, payload fields, timestamp conventions, and post-commit rule above are the shared contract.
+2. Booking notifications go to the booking owner; the schedule notification audience is confirmed with the schedule owner.
+3. Audit records capture the event type, `event_id`, `occurred_at`, actor, and the event's entity identifiers without credentials or tokens.
+4. Booking event generation happens only after commit; listener failure is logged, and duplicate delivery can be identified by `event_id`.
+5. The schedule owner maps the proposed `schedule.id` and `assignment_count` to the eventual model before `SchedulePublished` is implemented.
+
+These checks define the handoff to Milestone 2 (the Observer publisher/listener mechanism). They do not require implementing notifications, audit storage, endpoints, or deployment in this milestone.
