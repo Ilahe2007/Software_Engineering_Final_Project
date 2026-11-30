@@ -1,6 +1,7 @@
 """Event envelope shared by Part E publishers and listeners."""
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from types import MappingProxyType
 from typing import Any, Literal, Mapping
 from uuid import uuid4
 
@@ -23,6 +24,10 @@ class DomainEvent:
             raise ValueError(f"Unknown event type: {self.event_type}")
         if self.occurred_at.tzinfo is None or self.occurred_at.utcoffset() is None:
             raise ValueError("occurred_at must be timezone-aware (UTC).")
+        reserved = {"event_id", "event_type", "occurred_at", "actor_user_id"}
+        if reserved.intersection(self.payload):
+            raise ValueError("payload cannot override common event envelope fields.")
+        object.__setattr__(self, "payload", MappingProxyType(dict(self.payload)))
 
     def to_dict(self):
         """Return the JSON-compatible common envelope and event-specific payload."""
