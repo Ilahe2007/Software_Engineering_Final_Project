@@ -10,6 +10,7 @@ from flask import Flask
 from . import auth
 from .config import DEV_SECRET_KEY, get_config
 from .errors import register_error_handlers
+from .events import EventPublisher
 from .extensions import db, swagger
 
 # HS256 needs a key at least as long as its 256-bit output (RFC 7518, section 3.2).
@@ -32,6 +33,7 @@ def create_app(config_name=None):
     # Other modules (Part B bookings, Part C imported lectures/exams) add their
     # busy-time sources here. See app/availability/sources.py.
     app.extensions["busy_sources"] = []
+    app.extensions["event_publisher"] = EventPublisher(logger=app.logger)
 
     _register_blueprints(app)
 
