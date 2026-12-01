@@ -35,3 +35,15 @@ pytest --cov=app
 ```
 
 CI runs the same checks, plus `pip-audit` and a secret scan, on every pull request.
+
+## Running with Docker
+
+Start the Flask app and PostgreSQL database together:
+
+```bash
+docker compose up --build
+```
+
+The API will be available at `http://localhost:5000` (health check at `/health`, Swagger UI at `/docs/`).
+Database data is stored in the `postgres_data` Docker volume, so it survives container restarts.
+To customise settings locally, copy `.env.example` to `.env` and edit the values.
