@@ -42,8 +42,19 @@ class BookingRepository:
         db.session.commit()
         return booking
 
-    def save(self):
+    def cancel(self, booking_id, cancelled_at):
+        """Commit cancellation only if this request changes a confirmed booking."""
+        result = db.session.execute(
+            db.update(Booking)
+            .where(Booking.id == booking_id, Booking.status == "confirmed")
+            .values(status="cancelled", cancelled_at=cancelled_at)
+            .execution_options(synchronize_session=False)
+        )
+        if result.rowcount == 0:
+            db.session.rollback()
+            return False
         db.session.commit()
+        return True
 
     def rollback(self):
         """End the transaction without saving. Releases the room lock taken by lock_room()."""
