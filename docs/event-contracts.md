@@ -44,7 +44,7 @@ Required payload: `schedule` with `id` and `assignment_count`. Include a stable 
 ## Publisher integration points
 
 - Booking creation: `BookingService.create()` saves through `BookingRepository.add()`, which commits before returning. Build and dispatch `BookingCreated` only after that call succeeds.
-- Booking cancellation: `BookingService.cancel()` commits through `BookingRepository.save()`. Build and dispatch `BookingCancelled` only after the save succeeds. Preserve the distinction between the booking owner (`booking.user_id`) and the actor (`user.id`).
+- Booking cancellation: `BookingRepository.cancel()` commits only if it changes a confirmed booking to cancelled. `BookingService.cancel()` dispatches `BookingCancelled` after that commit. The booking owner (`booking.user_id`) and the actor (`user.id`) can differ.
 - Schedule publication: integrate at the schedule service's successful commit boundary. No schedule publishing service or endpoint is present in this checkout yet; the schedule owner must provide the integration point and confirm the fields before implementation.
 
 ## Contract acceptance checks

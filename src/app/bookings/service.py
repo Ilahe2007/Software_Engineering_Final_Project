@@ -5,9 +5,24 @@ from flask import current_app
 from werkzeug.exceptions import Conflict, HTTPException, NotFound
 
 from ..errors import ValidationError
+from ..events import DomainEvent, EventType, get_event_publisher
 from ..models import Booking
 from ..repositories import BookingRepository
 from .checks import BookingRequest, build_booking_chain
+
+
+def _publish_booking_event(event_type: EventType, booking: Booking, actor_user_id: int):
+    details = {
+        "id": booking.id,
+        "user_id": booking.user_id,
+        "room_id": booking.room_id,
+        "title": booking.title,
+        "start": booking.start_time.isoformat(timespec="minutes"),
+        "end": booking.end_time.isoformat(timespec="minutes"),
+    }
+    if event_type == "BookingCreated":
+        details["attendees"] = booking.attendees
+    get_event_publisher().publish(DomainEvent(event_type, actor_user_id, {"booking": details}))
 
 
 class BookingService:
@@ -52,6 +67,7 @@ class BookingService:
         )
         self._bookings.add(booking)
         current_app.logger.info("Booking created: booking_id=%s user_id=%s room_id=%s", booking.id, user.id, room.id)
+        _publish_booking_event("BookingCreated", booking, user.id)
         return booking
 
     def list_for_user(self, user, status=None):
@@ -68,8 +84,8 @@ class BookingService:
         if booking.start_time <= datetime.now():
             raise Conflict("A booking that has already started cannot be cancelled.")
 
-        booking.status = "cancelled"
-        booking.cancelled_at = datetime.now()
-        self._bookings.save()
+        if not self._bookings.cancel(booking.id, datetime.now()):
+            raise Conflict("This booking is already cancelled.")
         current_app.logger.info("Booking cancelled: booking_id=%s by user_id=%s", booking.id, user.id)
+        _publish_booking_event("BookingCancelled", booking, user.id)
         return booking

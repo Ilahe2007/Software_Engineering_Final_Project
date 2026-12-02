@@ -6,9 +6,16 @@ Rooms from the `seeded` fixture:
     B-205  lab            25 seats  whiteboard
 """
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 
+import pytest
+from sqlalchemy import event
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.events import get_event_publisher
 from app.extensions import db
 from app.models import Booking
+from app.repositories import BookingRepository
 
 BOOKINGS = "/api/v1/bookings"
 MY_BOOKINGS = "/api/v1/bookings/me"
@@ -29,6 +36,84 @@ def _booking(room_id, start="10:00", end="12:00", **extra):
 
 def _book(client, headers, room_id, **kwargs):
     return client.post(BOOKINGS, json=_booking(room_id, **kwargs), headers=headers)
+
+
+@pytest.fixture
+def booking_event_trace(app):
+    trace = []
+    event.listen(db.session(), "after_commit", lambda session: trace.append("commit"))
+    publisher = get_event_publisher()
+    publisher.subscribe("BookingCreated", trace.append)
+    publisher.subscribe("BookingCancelled", trace.append)
+    return trace
+
+
+def test_booking_events_follow_commits(client, seeded, student_headers, admin_headers, admin_user, booking_event_trace):
+    room_id = seeded["B-204"]
+    response = _book(client, student_headers, room_id)
+    assert response.status_code == 201
+    booking = response.get_json()
+    details = {field: booking[field] for field in ("id", "user_id", "room_id", "title", "start", "end")}
+
+    assert _book(client, student_headers, room_id).status_code == 409
+    url = f"{BOOKINGS}/{booking['id']}"
+    assert client.delete(url, headers=admin_headers).status_code == 200
+    assert client.delete(url, headers=admin_headers).status_code == 409
+
+    first_commit, created, second_commit, cancelled = booking_event_trace
+    assert first_commit == second_commit == "commit"
+    assert created.event_type == "BookingCreated"
+    assert created.actor_user_id == booking["user_id"]
+    assert created.payload == {"booking": {**details, "attendees": booking["attendees"]}}
+    assert cancelled.event_type == "BookingCancelled"
+    assert cancelled.actor_user_id == admin_user.id
+    assert cancelled.actor_user_id != booking["user_id"]
+    assert cancelled.payload == {"booking": details}
+
+
+@pytest.mark.parametrize("cancel", [False, True], ids=["create", "cancel"])
+def test_failed_booking_commit_does_not_publish(
+    client, seeded, student_headers, booking_event_trace, monkeypatch, cancel,
+):
+    room_id = seeded["B-204"]
+    if cancel:
+        booking_id = _book(client, student_headers, room_id).get_json()["id"]
+        booking_event_trace.clear()
+
+    def fail_commit():
+        db.session.flush()
+        db.session.rollback()
+        raise SQLAlchemyError("booking commit failed")
+
+    monkeypatch.setattr(db.session, "commit", fail_commit)
+    with pytest.raises(SQLAlchemyError, match="booking commit failed"):
+        if cancel:
+            client.delete(f"{BOOKINGS}/{booking_id}", headers=student_headers)
+        else:
+            _book(client, student_headers, room_id)
+
+    assert booking_event_trace == []
+    if cancel:
+        assert db.session.get(Booking, booking_id).status == "confirmed"
+    else:
+        assert db.session.scalar(db.select(db.func.count()).select_from(Booking)) == 0
+
+
+def test_stale_cancellation_does_not_publish(client, seeded, student_headers, booking_event_trace, monkeypatch):
+    booking = _book(client, student_headers, seeded["B-204"]).get_json()
+    url = f"{BOOKINGS}/{booking['id']}"
+    assert client.delete(url, headers=student_headers).status_code == 200
+    booking_event_trace.clear()
+
+    stale_booking = SimpleNamespace(
+        id=booking["id"],
+        user_id=booking["user_id"],
+        status="confirmed",
+        start_time=datetime.fromisoformat(booking["start"]),
+    )
+    monkeypatch.setattr(BookingRepository, "get", lambda self, booking_id: stale_booking)
+    assert client.delete(url, headers=student_headers).status_code == 409
+    assert booking_event_trace == []
 
 
 # --- Creating ---------------------------------------------------------------------------------
