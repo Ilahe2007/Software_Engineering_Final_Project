@@ -5,7 +5,101 @@ UE606 Software Engineering final project.
 A web app to find free university rooms, book them for events, and
 automatically assign rooms to lectures and exams without conflicts.
 
-Built with Python and Flask. More documentation coming soon.
+Built with Python and Flask.
+
+## Running locally
+
+```bash
+git clone https://github.com/Ilahe2007/Software_Engineering_Final_Project.git
+cd Software_Engineering_Final_Project
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+
+python src/run.py --dev            # http://localhost:5000
+pytest                             # run the tests
+```
+
+Open **http://localhost:5000/docs/** for the interactive API documentation
+(Swagger UI). `GET /health` reports whether the app and its database are working;
+Render and UptimeRobot use it.
+
+`--dev` selects the development settings. Without it, and without `APP_ENV`, the
+app starts in production mode and refuses to run until `DATABASE_URL` and
+`SECRET_KEY` are set, so a deployment can never start with development settings
+by accident.
+
+### Configuration
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `APP_ENV` | `production` | `development`, `testing` or `production` |
+| `DATABASE_URL` | SQLite file in development | PostgreSQL URL, **required** in production |
+| `SECRET_KEY` | development value | **Required** in production |
+| `OPENING_HOUR` / `CLOSING_HOUR` | `8` / `20` | Hours when rooms can be used |
+| `PORT` | `5000` | Set by Render |
+
+## Rooms
+
+Everyone can browse rooms; only admins can change them. All paths start with `/api/v1`.
+
+| Method | Path | Who | What |
+|--------|------|-----|------|
+| GET | `/rooms` | everyone | List active rooms, with optional filters |
+| GET | `/rooms/{id}` | everyone | One room |
+| POST | `/rooms` | admin | Create a room |
+| PATCH | `/rooms/{id}` | admin | Change some fields of a room |
+| DELETE | `/rooms/{id}` | admin | Deactivate a room (kept for booking history) |
+| GET · POST | `/room-types` | everyone · admin | List or create room types |
+| PATCH · DELETE | `/room-types/{id}` | admin | Rename or delete a room type |
+| GET · POST | `/equipment` | everyone · admin | List or create equipment |
+| PATCH · DELETE | `/equipment/{id}` | admin | Rename or delete equipment |
+
+**Filters for `GET /rooms`** (they can be combined, upper/lower case does not matter):
+
+| Filter | Example | Meaning |
+|--------|---------|---------|
+| `building` | `building=B` | Rooms in building B |
+| `min_capacity` | `min_capacity=30` | At least 30 seats |
+| `room_type` | `room_type=lab` | Only labs |
+| `equipment` | `equipment=projector,computers` | Rooms that have **all** of these |
+
+A room type or a piece of equipment cannot be deleted while a room still uses it.
+
+## Availability
+
+Shows when rooms are busy and when they are free, inside opening hours (08:00–20:00).
+
+| Method | Path | What |
+|--------|------|------|
+| GET | `/availability?date=2026-12-01` | Busy and free times of every room that day |
+| GET | `/availability?start=2026-12-01T10:00&end=2026-12-01T12:00` | Rooms free for the whole window |
+| GET | `/rooms/{id}/availability?date=2026-12-01` | One room's day |
+
+The room filters above work here too, e.g. `&building=B&equipment=projector`.
+Times are local university time without a timezone. A time range includes its
+start and excludes its end, so `10:00–12:00` and `12:00–13:00` do not overlap.
+
+**Adding a source of busy time.** Availability does not know where busy time
+comes from. Each part registers its own source in `create_app()`:
+
+```python
+from app.availability.sources import register_busy_source
+
+register_busy_source(app, BookingBusySource())   # e.g. confirmed bookings
+```
+
+A source is any class with `busy_slots(room_ids, start, end)` that returns a list
+of `BusySlot`. Code that needs a yes/no answer, such as a booking check, can call
+`get_availability_service().is_free(room_id, start, end)`.
+
+## Design patterns (rooms & core app)
+
+| Pattern | Where | Why |
+|---------|-------|-----|
+| **Factory** | `create_app(config_name)` in `src/app/__init__.py` | One function builds the app with the settings for development, tests or production |
+| **Facade** | `AvailabilityService` in `src/app/availability/service.py` | Callers ask simple questions (“is this room free?”) without knowing how lectures, exams and bookings are combined |
+| **Repository** | `RoomRepository` in `src/app/repositories/room_repository.py` | All room queries live in one class; routes never build queries |
 
 ## Logging in
 
