@@ -99,7 +99,11 @@ class AvailabilityService:
         room = self.rooms.get(room_id)
         if room is None or not room.is_active:
             return False
-        return not self._busy_by_room([room], start, end)[room.id]
+        return not self.has_busy_slots(room, start, end)
+
+    def has_busy_slots(self, room, start, end):
+        """Check registered sources for an already-loaded room and time window."""
+        return bool(self._busy_by_room([room], start, end)[room.id])
 
 
 def get_availability_service():

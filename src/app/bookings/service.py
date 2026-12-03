@@ -4,6 +4,7 @@ from datetime import datetime
 from flask import current_app
 from werkzeug.exceptions import Conflict, HTTPException, NotFound
 
+from ..availability.service import get_availability_service
 from ..errors import ValidationError
 from ..events import DomainEvent, EventType, get_event_publisher
 from ..models import Booking
@@ -52,6 +53,8 @@ class BookingService:
                 required_room_type=data["room_type"],
                 required_equipment=data["equipment"],
             ))
+            if get_availability_service().has_busy_slots(room, data["start"], data["end"]):
+                raise Conflict(f"Room {room.code} is already occupied during this time.")
         except (HTTPException, ValidationError):
             self._bookings.rollback()  # releases the room lock straight away
             raise
