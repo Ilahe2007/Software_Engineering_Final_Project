@@ -37,6 +37,20 @@ class BookingRepository:
         )
         return list(db.session.scalars(query))
 
+    def find_confirmed_in_rooms(self, room_ids, start, end):
+        """Confirmed bookings of any of these rooms that overlap [start, end). One query for all rooms."""
+        query = (
+            db.select(Booking)
+            .where(
+                Booking.room_id.in_(room_ids),
+                Booking.status == "confirmed",
+                Booking.start_time < end,
+                Booking.end_time > start,
+            )
+            .order_by(Booking.room_id, Booking.start_time)
+        )
+        return list(db.session.scalars(query))
+
     def add(self, booking):
         db.session.add(booking)
         db.session.commit()
