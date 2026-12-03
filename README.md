@@ -157,3 +157,25 @@ Send an admin bearer token with each request. Import or create activities in
    resolve the issue and generate a new draft.
 
 Published activities appear as busy time in room availability.
+
+## Benchmark the Schedule Engine
+
+From the repository root, with the project dependencies installed, run:
+
+```bash
+python -B src/benchmark_schedule.py --seed 42 --repeats 5
+```
+
+The script generates repeatable synthetic datasets with overlapping activities,
+room requirements, and existing room blocks. It measures the greedy allocator,
+including conflict reporting. Dataset generation, database access, and HTTP
+requests are outside the timed interval. A case meets the two-second target
+when its slowest run takes less than two seconds.
+
+Sample results from five runs per dataset on Windows with Python 3.11.9:
+
+| Activities | Rooms | Assigned | Unassigned | Median (s) | Max (s) |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 | 20 | 64 | 36 | 0.003091 | 0.003166 |
+| 200 | 35 | 135 | 65 | 0.012869 | 0.018531 |
+| 300 | 50 | 234 | 66 | 0.034967 | 0.057738 |
