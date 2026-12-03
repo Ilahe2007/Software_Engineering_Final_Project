@@ -141,3 +141,19 @@ docker compose up --build
 The API will be available at `http://localhost:5000` (health check at `/health`, Swagger UI at `/docs/`).
 Database data is stored in the `postgres_data` Docker volume, so it survives container restarts.
 To customise settings locally, copy `.env.example` to `.env` and edit the values.
+
+## Generate and publish an academic schedule
+
+Send an admin bearer token with each request. Import or create activities in
+`draft` status before generating a schedule.
+
+1. `POST /api/v1/admin/schedule/generate` saves a draft and returns its
+   `schedule_id`, proposed assignments, conflicts, and runtime in seconds.
+2. `GET /api/v1/admin/schedule/conflicts?schedule_id=<id>` shows which
+   activities could not be assigned and why each candidate room was rejected.
+3. `POST /api/v1/admin/schedule/publish` with `{"schedule_id": <id>}` publishes
+   the assignments if every activity has a room and the plan is still valid.
+   If a draft has conflicts or the activities or room availability change,
+   resolve the issue and generate a new draft.
+
+Published activities appear as busy time in room availability.

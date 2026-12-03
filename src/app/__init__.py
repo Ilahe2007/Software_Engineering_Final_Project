@@ -49,16 +49,20 @@ def create_app(config_name=None):
 def _register_blueprints(app):
     from .auth import bp as auth_bp
     from .availability import bp as availability_bp
+    from .availability.sources import register_busy_source
     from .bookings import bp as bookings_bp
     from .main import bp as main_bp
     from .rooms import bp as rooms_bp
+    from .ScheduleEngine.repository import PublishedActivityBusySource
+    from .ScheduleEngine.routes import bp as schedule_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(rooms_bp, url_prefix="/api/v1")
     app.register_blueprint(availability_bp, url_prefix="/api/v1")
     app.register_blueprint(auth_bp, url_prefix="/api/v1/auth")
     app.register_blueprint(bookings_bp, url_prefix="/api/v1")
-    # Part D: app.register_blueprint(schedule_bp, url_prefix="/api/v1/admin/schedule")
+    app.register_blueprint(schedule_bp, url_prefix="/api/v1/admin/schedule")
+    register_busy_source(app, PublishedActivityBusySource())
     # Part E: app.register_blueprint(notifications_bp, url_prefix="/api/v1")
 
 
