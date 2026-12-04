@@ -11,7 +11,11 @@ and which test proves each protection. Code: `src/app/auth/`, `src/app/bookings/
 3. The client sends `Authorization: Bearer <token>` on every protected request.
 4. `@login_required` / `@role_required("admin")` verify the signature and expiry, load
    the user **from the database**, and refuse the token if the user is gone, deactivated,
-   or if the token is older than the user's last logout or role change (`token_version`).
+   or if the token is older than the user's last logout, password change or role change
+   (`token_version`).
+
+Users change their own password with `POST /api/v1/auth/password` (current and new
+password). Every other session ends, and the response carries a new token.
 
 The first admin is created on the server with `flask create-admin` (see README).
 Admins promote other users with `PATCH /api/v1/auth/users/<id>/role`.
@@ -25,6 +29,8 @@ Admins promote other users with `PATCH /api/v1/auth/users/<id>/role`.
 | Spoofing | Forge a token | HS256 signature, key ≥ 32 bytes enforced in production | `test_token_signed_with_another_key_is_refused`, `test_production_refuses_a_short_secret_key` |
 | Spoofing | Token with `"alg": "none"` (no signature) | Algorithm list fixed to `HS256` when decoding | `test_unsigned_alg_none_token_is_refused` |
 | Spoofing | Reuse a stolen token after logout | Logout raises `token_version`; older tokens are refused | `test_logout_invalidates_existing_tokens` |
+| Spoofing | With a stolen token, change the password and take over the account | The current password is required; wrong answers count toward the same lockout as `/login` | `test_wrong_current_password_changes_nothing`, `test_wrong_current_passwords_count_toward_the_lockout` |
+| Spoofing | Keep using a leaked token after the password is changed | A password change raises `token_version`; every older token is refused | `test_every_old_session_ends` |
 | **T**ampering | Book in another user's name, or set `status` | Unknown fields are rejected (no mass assignment); `user_id` comes from the token | `test_cannot_book_in_someone_elses_name` |
 | Tampering | SQL injection | Every query goes through SQLAlchemy with bound parameters, only in `repositories/` | (by design; bandit runs in CI) |
 | **R**epudiation | "I never cancelled that booking" | Bookings are cancelled, not deleted (`cancelled_at`); logins, lockouts, role changes and 403s are logged | — |

@@ -1,13 +1,24 @@
-"""Register, log in, log out, and change a user's role (admin)."""
+"""Register, log in, log out, change my password, and change a user's role (admin)."""
 from flask import current_app, jsonify, request
 
 from . import bp
 from .decorators import current_user, login_required, role_required
 from .service import AuthService
 from .tokens import create_access_token
-from .validators import validate_login, validate_registration, validate_role_change
+from .validators import validate_login, validate_password_change, validate_registration, validate_role_change
 
 auth = AuthService()
+
+
+def _token_response(user):
+    config = current_app.config
+    token = create_access_token(user, config["SECRET_KEY"], config["JWT_ACCESS_MINUTES"])
+    return jsonify(
+        access_token=token,
+        token_type="Bearer",
+        expires_in=config["JWT_ACCESS_MINUTES"] * 60,
+        user=user.to_dict(),
+    )
 
 
 @bp.post("/register")
@@ -54,13 +65,7 @@ def login():
     email, password = validate_login(request.get_json(silent=True))
     config = current_app.config
     user = auth.authenticate(email, password, config["MAX_FAILED_LOGINS"], config["LOCKOUT_MINUTES"])
-    token = create_access_token(user, config["SECRET_KEY"], config["JWT_ACCESS_MINUTES"])
-    return jsonify(
-        access_token=token,
-        token_type="Bearer",
-        expires_in=config["JWT_ACCESS_MINUTES"] * 60,
-        user=user.to_dict(),
-    )
+    return _token_response(user)
 
 
 @bp.get("/me")
@@ -90,6 +95,41 @@ def logout():
     """
     auth.logout(current_user())
     return "", 204
+
+
+@bp.post("/password")
+@login_required
+def change_password():
+    """Change my password. Every other session ends; this response carries a new token.
+    ---
+    tags: [Auth]
+    security: [{Bearer: []}]
+    parameters:
+      - in: body
+        name: body
+        required: true
+        schema:
+          type: object
+          required: [current_password, new_password]
+          example: {current_password: "a-long-passphrase", new_password: "another-long-passphrase"}
+    responses:
+      200: {description: "Password changed. Old tokens stop working; use the access_token in this response."}
+      400: {description: The new password is weak, the same as the current one, or a field is missing or not allowed.}
+      401: {description: Not logged in.}
+      403: {description: The current password is incorrect.}
+      429: {description: Too many wrong passwords; the account is locked for a while.}
+    """
+    user = current_user()
+    current_password, new_password = validate_password_change(request.get_json(silent=True), user.email)
+    config = current_app.config
+    auth.change_password(
+        user,
+        current_password,
+        new_password,
+        config["MAX_FAILED_LOGINS"],
+        config["LOCKOUT_MINUTES"],
+    )
+    return _token_response(user)
 
 
 @bp.patch("/users/<int:user_id>/role")

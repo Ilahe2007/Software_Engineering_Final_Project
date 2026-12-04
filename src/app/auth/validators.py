@@ -6,6 +6,7 @@ from ..models import ROLES
 
 REGISTER_FIELDS = {"email", "password", "full_name"}
 LOGIN_FIELDS = {"email", "password"}
+PASSWORD_CHANGE_FIELDS = {"current_password", "new_password"}
 
 # Long enough to resist guessing (NIST SP 800-63B asks for at least 8).
 MIN_PASSWORD_LENGTH = 10
@@ -56,17 +57,17 @@ def _clean_email(value, errors):
     return email
 
 
-def _check_password_strength(password, email, errors):
+def _check_password_strength(password, email, errors, field="password"):
     if not isinstance(password, str) or not password:
-        errors["password"] = "is required"
+        errors[field] = "is required"
     elif len(password) < MIN_PASSWORD_LENGTH:
-        errors["password"] = f"must be at least {MIN_PASSWORD_LENGTH} characters"
+        errors[field] = f"must be at least {MIN_PASSWORD_LENGTH} characters"
     elif len(password) > MAX_PASSWORD_LENGTH:
-        errors["password"] = f"must be at most {MAX_PASSWORD_LENGTH} characters"
+        errors[field] = f"must be at most {MAX_PASSWORD_LENGTH} characters"
     elif password.lower() in COMMON_PASSWORDS:
-        errors["password"] = "is too common, choose another one"
+        errors[field] = "is too common, choose another one"
     elif email and password.lower() == email:
-        errors["password"] = "must not be your email address"
+        errors[field] = "must not be your email address"
 
 
 def validate_registration(data):
@@ -102,6 +103,26 @@ def validate_login(data):
     if errors:
         raise ValidationError(errors)
     return email.strip().lower(), password
+
+
+def validate_password_change(data, email):
+    """Returns (current_password, new_password). The new one must pass the same rules as at registration."""
+    errors = _require_object(data, PASSWORD_CHANGE_FIELDS)
+    current = data.get("current_password")
+    new = data.get("new_password")
+
+    if not isinstance(current, str) or not current:
+        errors["current_password"] = "is required"
+    elif len(current) > MAX_PASSWORD_LENGTH:
+        errors["current_password"] = f"must be at most {MAX_PASSWORD_LENGTH} characters"
+
+    _check_password_strength(new, email, errors, field="new_password")
+    if "new_password" not in errors and new == current:
+        errors["new_password"] = "must be different from the current password"
+
+    if errors:
+        raise ValidationError(errors)
+    return current, new
 
 
 def validate_role_change(data):
