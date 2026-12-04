@@ -8,7 +8,7 @@ This document defines the Milestone 1 contracts for Teymur's event and operation
 |---|---|---|
 | `BookingCreated` | A booking was successfully persisted as confirmed. | Booking creation service |
 | `BookingCancelled` | A confirmed booking was successfully changed to cancelled. | Booking cancellation service |
-| `SchedulePublished` | An administrator successfully published an academic schedule. | Schedule publishing service (to be integrated when available) |
+| `SchedulePublished` | An administrator successfully published an academic schedule. | Schedule publishing service |
 
 Names are stable, past-tense domain event names. Payloads contain identifiers and domain facts, not ORM objects, passwords, access tokens, or rendered notification text.
 
@@ -36,16 +36,15 @@ Required payload: `schedule` with `id` and `assignment_count`. Include a stable 
 
 ## Initial consumer intent and integration boundary
 
-- Notifications: booking events notify the booking owner. The schedule publication audience must be confirmed by the schedule owner before implementation.
-- Audit log: record all three event types with event time and actor, plus enough event-specific facts to explain the change without storing secrets.
-
-`Booking` already has the fields needed for its event payload. The current repository does not yet contain schedule persistence or publishing code, so map `schedule.id`, optional versioning, and the notification audience to that implementation before wiring its publisher.
+- Notifications: booking events notify the booking owner. Schedule publication currently produces an audit record. Schedule notifications await confirmation of the audience from the schedule owner.
+- Audit log: record all three event types with event time and actor. Store booking, owner, and room IDs for booking events, and the schedule ID and assignment count for schedule publication.
+- Listeners run in separate app-scoped database sessions. The database keeps one audit record per event ID and one notification per recipient and event ID.
 
 ## Publisher integration points
 
 - Booking creation: `BookingService.create()` saves through `BookingRepository.add()`, which commits before returning. Build and dispatch `BookingCreated` only after that call succeeds.
 - Booking cancellation: `BookingRepository.cancel()` commits only if it changes a confirmed booking to cancelled. `BookingService.cancel()` dispatches `BookingCancelled` after that commit. The booking owner (`booking.user_id`) and the actor (`user.id`) can differ.
-- Schedule publication: integrate at the schedule service's successful commit boundary. No schedule publishing service or endpoint is present in this checkout yet; the schedule owner must provide the integration point and confirm the fields before implementation.
+- Schedule publication: `ScheduleService.publish()` dispatches `SchedulePublished` after applying the assignments and committing. The event uses the published draft's ID and the number of assignments.
 
 ## Contract acceptance checks
 
