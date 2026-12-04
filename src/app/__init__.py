@@ -12,6 +12,7 @@ from .config import DEV_SECRET_KEY, get_config
 from .errors import register_error_handlers
 from .events import EventPublisher
 from .extensions import db, swagger
+from .operations.listeners import register_event_listeners
 
 # HS256 needs a key at least as long as its 256-bit output (RFC 7518, section 3.2).
 MIN_SECRET_KEY_BYTES = 32
@@ -33,7 +34,10 @@ def create_app(config_name=None):
     # Other modules (Part B bookings, Part C imported lectures/exams) add their
     # busy-time sources here. See app/availability/sources.py.
     app.extensions["busy_sources"] = []
-    app.extensions["event_publisher"] = EventPublisher(logger=app.logger)
+    # Each observer gets its own app-scoped database session and teardown.
+    publisher = EventPublisher(logger=app.logger, listener_context=app.app_context)
+    register_event_listeners(publisher)
+    app.extensions["event_publisher"] = publisher
 
     _register_blueprints(app)
 
@@ -53,6 +57,7 @@ def _register_blueprints(app):
     from .bookings import bp as bookings_bp
     from .bookings.busy_source import BookingBusySource
     from .main import bp as main_bp
+    from .operations.routes import bp as operations_bp
     from .rooms import bp as rooms_bp
     from .ScheduleEngine.repository import PublishedActivityBusySource
     from .ScheduleEngine.routes import bp as schedule_bp
@@ -63,9 +68,9 @@ def _register_blueprints(app):
     app.register_blueprint(auth_bp, url_prefix="/api/v1/auth")
     app.register_blueprint(bookings_bp, url_prefix="/api/v1")
     app.register_blueprint(schedule_bp, url_prefix="/api/v1/admin/schedule")
+    app.register_blueprint(operations_bp, url_prefix="/api/v1")
     register_busy_source(app, PublishedActivityBusySource())
     register_busy_source(app, BookingBusySource())
-    # Part E: app.register_blueprint(notifications_bp, url_prefix="/api/v1")
 
 
 def _check_production_settings(app):

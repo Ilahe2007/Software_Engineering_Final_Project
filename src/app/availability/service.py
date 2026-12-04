@@ -73,11 +73,16 @@ class AvailabilityService:
             ],
         }
 
-    def day_view(self, day, **filters):
+    def day_timelines(self, day, **filters):
+        """Return opening hours and the busy slots for each matching room."""
         rooms = self.rooms.list_rooms(**filters)
         start, end = self.opening_window(day)
         busy = self._busy_by_room(rooms, start, end)
-        return [self._day_entry(room, busy[room.id], start, end) for room in rooms]
+        return start, end, [(room, busy[room.id]) for room in rooms]
+
+    def day_view(self, day, **filters):
+        start, end, timelines = self.day_timelines(day, **filters)
+        return [self._day_entry(room, slots, start, end) for room, slots in timelines]
 
     def room_day(self, room, day):
         start, end = self.opening_window(day)

@@ -2,6 +2,7 @@
 import logging
 from collections import defaultdict
 from collections.abc import Callable
+from contextlib import nullcontext
 
 from .event import EVENT_TYPES, DomainEvent, EventType
 
@@ -11,9 +12,10 @@ EventListener = Callable[[DomainEvent], None]
 class EventPublisher:
     """In-process Observer registry for the application's domain event listeners."""
 
-    def __init__(self, logger=None):
+    def __init__(self, logger=None, listener_context=nullcontext):
         self._listeners = defaultdict(list)
         self._logger = logger or logging.getLogger(__name__)
+        self._listener_context = listener_context
 
     def subscribe(self, event_type: EventType, listener: EventListener):
         """Register a listener once for an event type."""
@@ -41,7 +43,8 @@ class EventPublisher:
 
         for listener in tuple(self._listeners[event.event_type]):
             try:
-                listener(event)
+                with self._listener_context():
+                    listener(event)
             except Exception:
                 self._logger.exception(
                     "Domain event listener failed: event_type=%s event_id=%s",

@@ -119,6 +119,21 @@ An admin can then change roles with `PATCH /api/v1/auth/users/<id>/role`
 (`student`, `teacher`, `admin`). See [docs/security.md](docs/security.md)
 for how login, roles and bookings are protected.
 
+## Notifications and operations
+
+| Method | Path | Who | What |
+|--------|------|-----|------|
+| GET | `/api/v1/notifications/me` | Signed-in user | Notifications for their own confirmed and cancelled bookings |
+| GET | `/api/v1/admin/audit-log` | Admin | Booking and schedule publication events, with their actor and event time |
+| GET | `/api/v1/admin/stats?date=2026-12-01` | Admin | Busy and free minutes and utilization percentage for each active room |
+
+Notifications and audit records are sorted newest first. Both endpoints accept
+`limit` (1–100, default 50) and `offset` (default 0).
+
+Room utilization uses confirmed bookings and published academic activities
+within the configured opening hours. Overlapping slots count once. If omitted,
+`date` defaults to the server's current date.
+
 ## Checks before a pull request
 
 ```bash
