@@ -7,6 +7,7 @@ from ..models import ROLES
 REGISTER_FIELDS = {"email", "password", "full_name"}
 LOGIN_FIELDS = {"email", "password"}
 PASSWORD_CHANGE_FIELDS = {"current_password", "new_password"}
+ACCOUNT_DELETION_FIELDS = {"password"}
 
 # Long enough to resist guessing (NIST SP 800-63B asks for at least 8).
 MIN_PASSWORD_LENGTH = 10
@@ -123,6 +124,19 @@ def validate_password_change(data, email):
     if errors:
         raise ValidationError(errors)
     return current, new
+
+
+def validate_account_deletion(data):
+    """Returns the password that confirms the deletion."""
+    errors = _require_object(data, ACCOUNT_DELETION_FIELDS)
+    password = data.get("password")
+    if not isinstance(password, str) or not password:
+        errors["password"] = "is required"
+    elif len(password) > MAX_PASSWORD_LENGTH:
+        errors["password"] = f"must be at most {MAX_PASSWORD_LENGTH} characters"
+    if errors:
+        raise ValidationError(errors)
+    return password
 
 
 def validate_role_change(data):

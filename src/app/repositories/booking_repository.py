@@ -51,6 +51,15 @@ class BookingRepository:
         )
         return list(db.session.scalars(query))
 
+    def future_confirmed_for_user(self, user_id, now):
+        """This user's confirmed bookings that have not started yet."""
+        query = (
+            db.select(Booking)
+            .where(Booking.user_id == user_id, Booking.status == "confirmed", Booking.start_time > now)
+            .order_by(Booking.start_time)
+        )
+        return list(db.session.scalars(query))
+
     def add(self, booking):
         db.session.add(booking)
         db.session.commit()

@@ -1,18 +1,22 @@
-"""Registration, login with brute-force protection, logout, password and role changes."""
+"""Registration, login with brute-force protection, logout, password and role changes, account deletion."""
+import secrets
 from datetime import datetime, timedelta
 
 from flask import current_app
 from werkzeug.exceptions import Conflict, Forbidden, NotFound, TooManyRequests, Unauthorized
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from ..bookings.service import publish_booking_event
 from ..models import User
-from ..repositories import UserRepository
+from ..repositories import BookingRepository, UserRepository
 
 # The same message for "no such email" and "wrong password", so the login form
 # cannot be used to find out which emails have an account.
 LOGIN_FAILED = "Invalid email or password."
 ACCOUNT_LOCKED = "Too many failed logins. Try again later."
 WRONG_CURRENT_PASSWORD = "The current password is incorrect."
+LAST_ADMIN = "The only admin cannot delete their account. Make another user admin first."
+DELETED_NAME = "Deleted user"
 
 # Checked when the email is unknown, so that answer takes as long as a real
 # password check. Otherwise response times would reveal which emails exist.
@@ -20,8 +24,9 @@ _DUMMY_PASSWORD_HASH = generate_password_hash("not-a-real-password-only-for-timi
 
 
 class AuthService:
-    def __init__(self, users=None):
+    def __init__(self, users=None, bookings=None):
         self._users = users or UserRepository()
+        self._bookings = bookings or BookingRepository()
 
     def register(self, email, password, full_name, role="student"):
         """New accounts are always students unless an admin creates them (see cli.py)."""
@@ -74,15 +79,21 @@ class AuthService:
             )
         self._users.save()
 
-    def change_password(self, user, current_password, new_password, max_failed, lockout_minutes):
-        now = datetime.now()
-        # Someone holding a stolen token must not be able to guess the current password
-        # here instead of at /login, so wrong answers count toward the same lockout.
+    def _confirm_password(self, user, password, now, max_failed, lockout_minutes):
+        """For actions a logged-in user must confirm with the password (password change, account deletion).
+
+        Someone holding a stolen token must not be able to guess the password here
+        instead of at /login, so wrong answers count toward the same lockout.
+        """
         if user.locked_until and user.locked_until > now:
             raise TooManyRequests(ACCOUNT_LOCKED)
-        if not check_password_hash(user.password_hash, current_password):
+        if not check_password_hash(user.password_hash, password):
             self._record_failure(user, now, max_failed, lockout_minutes)
             raise Forbidden(WRONG_CURRENT_PASSWORD)
+
+    def change_password(self, user, current_password, new_password, max_failed, lockout_minutes):
+        now = datetime.now()
+        self._confirm_password(user, current_password, now, max_failed, lockout_minutes)
 
         user.password_hash = generate_password_hash(new_password)
         user.failed_login_count = 0
@@ -92,6 +103,38 @@ class AuthService:
         self._users.save()
         current_app.logger.warning("Password changed: user_id=%s", user.id)
         return user
+
+    def delete_account(self, user, password, max_failed, lockout_minutes):
+        """Soft delete: the row stays, because past bookings and the audit log point to it.
+
+        The account is deactivated and its email and name are replaced, so no personal data
+        is left and the email can be registered again. Bookings that have not started yet are
+        cancelled, so the rooms become free. Everything is saved in one commit.
+        """
+        now = datetime.now()
+        self._confirm_password(user, password, now, max_failed, lockout_minutes)
+        if user.role == "admin" and self._users.count_active_admins() <= 1:
+            raise Conflict(LAST_ADMIN)
+
+        cancelled = self._bookings.future_confirmed_for_user(user.id, now)
+        for booking in cancelled:
+            booking.status = "cancelled"
+            booking.cancelled_at = now
+
+        user.email = f"deleted-user-{user.id}@deleted.invalid"
+        user.full_name = DELETED_NAME
+        # A random password nobody knows, so the account can never be logged into again.
+        user.password_hash = generate_password_hash(secrets.token_urlsafe(32))
+        user.is_active = False
+        user.failed_login_count = 0
+        user.locked_until = None
+        user.token_version += 1
+        self._users.save()
+        current_app.logger.warning("Account deleted: user_id=%s cancelled_bookings=%s", user.id, len(cancelled))
+
+        for booking in cancelled:
+            publish_booking_event("BookingCancelled", booking, user.id)
+        return cancelled
 
     def logout(self, user):
         # Tokens are not stored, so they cannot be deleted. Raising the version
