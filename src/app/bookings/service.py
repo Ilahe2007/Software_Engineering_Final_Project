@@ -12,7 +12,8 @@ from ..repositories import BookingRepository
 from .checks import BookingRequest, build_booking_chain
 
 
-def _publish_booking_event(event_type: EventType, booking: Booking, actor_user_id: int):
+def publish_booking_event(event_type: EventType, booking: Booking, actor_user_id: int):
+    """Tell the listeners (notifications, audit) about a booking change. Call only after the commit."""
     details = {
         "id": booking.id,
         "user_id": booking.user_id,
@@ -70,7 +71,7 @@ class BookingService:
         )
         self._bookings.add(booking)
         current_app.logger.info("Booking created: booking_id=%s user_id=%s room_id=%s", booking.id, user.id, room.id)
-        _publish_booking_event("BookingCreated", booking, user.id)
+        publish_booking_event("BookingCreated", booking, user.id)
         return booking
 
     def list_for_user(self, user, status=None):
@@ -90,5 +91,5 @@ class BookingService:
         if not self._bookings.cancel(booking.id, datetime.now()):
             raise Conflict("This booking is already cancelled.")
         current_app.logger.info("Booking cancelled: booking_id=%s by user_id=%s", booking.id, user.id)
-        _publish_booking_event("BookingCancelled", booking, user.id)
+        publish_booking_event("BookingCancelled", booking, user.id)
         return booking

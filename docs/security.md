@@ -17,6 +17,14 @@ and which test proves each protection. Code: `src/app/auth/`, `src/app/bookings/
 Users change their own password with `POST /api/v1/auth/password` (current and new
 password). Every other session ends, and the response carries a new token.
 
+Users delete their own account with `DELETE /api/v1/auth/me` and their password.
+The row is kept, because past bookings and the audit log point to it, but it is
+deactivated, the email and name are replaced (the email can be registered again),
+the password hash is replaced with one nobody knows, and every session ends.
+Bookings that have not started yet are cancelled in the same commit, so the rooms
+become free; each cancellation goes to the audit log. The only admin cannot delete
+their account.
+
 The first admin is created on the server with `flask create-admin` (see README).
 Admins promote other users with `PATCH /api/v1/auth/users/<id>/role`.
 
@@ -31,16 +39,19 @@ Admins promote other users with `PATCH /api/v1/auth/users/<id>/role`.
 | Spoofing | Reuse a stolen token after logout | Logout raises `token_version`; older tokens are refused | `test_logout_invalidates_existing_tokens` |
 | Spoofing | With a stolen token, change the password and take over the account | The current password is required; wrong answers count toward the same lockout as `/login` | `test_wrong_current_password_changes_nothing`, `test_wrong_current_passwords_count_toward_the_lockout` |
 | Spoofing | Keep using a leaked token after the password is changed | A password change raises `token_version`; every older token is refused | `test_every_old_session_ends` |
+| Spoofing | With a stolen token, delete the victim's account | The password is required; wrong answers count toward the same lockout as `/login` | `test_wrong_password_deletes_nothing`, `test_wrong_passwords_count_toward_the_lockout` |
 | **T**ampering | Book in another user's name, or set `status` | Unknown fields are rejected (no mass assignment); `user_id` comes from the token | `test_cannot_book_in_someone_elses_name` |
 | Tampering | SQL injection | Every query goes through SQLAlchemy with bound parameters, only in `repositories/` | (by design; bandit runs in CI) |
 | **R**epudiation | "I never cancelled that booking" | Bookings are cancelled, not deleted (`cancelled_at`); logins, lockouts, role changes and 403s are logged | — |
 | **I**nformation disclosure | Read the password database | Only salted scrypt hashes are stored | `test_password_is_stored_only_as_a_salted_hash` |
+| Information disclosure | Personal data left behind after an account is deleted | Email and name are replaced; only the id stays, for the booking history and audit log | `test_personal_data_is_removed` |
 | Information disclosure | Look at other users' bookings by changing the id (IDOR / BOLA) | Not the owner (and not admin) → 404, the same as "does not exist" | `test_cannot_cancel_someone_elses_booking` |
 | Information disclosure | Tokens kept in browser or proxy caches | `Cache-Control: no-store` on every `/api/` response | `test_api_responses_carry_security_headers` |
 | **D**enial of service | Send a 10 MB password to make hashing slow | Passwords limited to 128 characters | `test_register_refuses_a_huge_password` |
 | Denial of service | Two people book the same room at the same moment | Room row locked (`SELECT ... FOR UPDATE`) and overlap rechecked inside one transaction | `test_room_is_locked_before_the_overlap_check` |
 | **E**levation of privilege | Register with `"role": "admin"` | `role` is not an allowed field; registration is always `student` | `test_register_cannot_choose_the_admin_role` |
 | Elevation of privilege | Student calls an admin endpoint | `@role_required("admin")`; the role is read from the database, not from the token | `test_create_room_needs_admin`, `test_student_cannot_change_roles` |
+| Denial of service | The only admin deletes their account and nobody can manage the system | Refused with 409 while no other active admin exists | `test_the_only_admin_cannot_delete_their_account` |
 | Elevation of privilege | Keep admin rights after being demoted | Role change raises `token_version`; old tokens stop working | `test_admin_can_promote_a_student_to_teacher` |
 | Elevation of privilege | The old `X-User-Role: admin` development header | Removed completely | `test_the_old_dev_role_header_no_longer_gives_admin_rights` |
 

@@ -1,11 +1,17 @@
-"""Register, log in, log out, change my password, and change a user's role (admin)."""
+"""Register, log in, log out, change my password, delete my account, and change a user's role (admin)."""
 from flask import current_app, jsonify, request
 
 from . import bp
 from .decorators import current_user, login_required, role_required
 from .service import AuthService
 from .tokens import create_access_token
-from .validators import validate_login, validate_password_change, validate_registration, validate_role_change
+from .validators import (
+    validate_account_deletion,
+    validate_login,
+    validate_password_change,
+    validate_registration,
+    validate_role_change,
+)
 
 auth = AuthService()
 
@@ -80,6 +86,35 @@ def me():
       401: {description: Not logged in, or the token is invalid or expired.}
     """
     return jsonify(current_user().to_dict())
+
+
+@bp.delete("/me")
+@login_required
+def delete_account():
+    """Delete my account. Needs my password.
+    ---
+    tags: [Auth]
+    security: [{Bearer: []}]
+    parameters:
+      - in: body
+        name: body
+        required: true
+        schema:
+          type: object
+          required: [password]
+          example: {password: "a-long-passphrase"}
+    responses:
+      204: {description: "Account deleted: every session ends, bookings that have not started are cancelled, the email and name are removed."}
+      400: {description: The password is missing, or a field is not allowed.}
+      401: {description: Not logged in.}
+      403: {description: The password is incorrect.}
+      409: {description: The only admin cannot delete their account.}
+      429: {description: Too many wrong passwords; the account is locked for a while.}
+    """
+    password = validate_account_deletion(request.get_json(silent=True))
+    config = current_app.config
+    auth.delete_account(current_user(), password, config["MAX_FAILED_LOGINS"], config["LOCKOUT_MINUTES"])
+    return "", 204
 
 
 @bp.post("/logout")
