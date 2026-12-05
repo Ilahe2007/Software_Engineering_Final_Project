@@ -160,6 +160,17 @@ The API will be available at `http://localhost:5000` (health check at `/health`,
 Database data is stored in the `postgres_data` Docker volume, so it survives container restarts.
 To customise settings locally, copy `.env.example` to `.env` and edit the values.
 
+### Published API images (PW6)
+
+When `main` is updated and the CI tests and secret scan pass, GitHub Actions
+builds the API image from the root `Dockerfile` and publishes it to
+`ghcr.io/ilahe2007/software_engineering_final_project`. Each successful run
+pushes the full commit SHA tag and then updates `latest`. The commit SHA tag
+lets you select the image for a specific revision.
+
+To verify a release, check the **Publish API image to GHCR** job for that commit
+in GitHub Actions and confirm both tags on the repository's package page.
+
 ## Generate and publish an academic schedule
 
 Send an admin bearer token with each request. Import or create activities in
