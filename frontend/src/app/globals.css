@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-plex-sans), "Segoe UI", system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, monospace;
+  --color-paper: #e7efe8;
+  --color-raised: #dce8dd;
+  --color-ink: #202c26;
+  --color-ink-secondary: #4a5a51;
+  --color-ink-muted: #636e67;
+  --color-input-border: #77847c;
+  --color-campus-50: #f0f6f1;
+  --color-campus-100: #d5e4d9;
+  --color-campus-600: #2f7055;
+  --color-campus-700: #245c45;
+}
+
+@utility auth-input {
+  @apply h-12 w-full rounded-[10px] border border-input-border bg-white px-4 text-base text-ink
+    placeholder:text-ink-muted transition-colors focus:border-campus-700 focus:outline-2 focus:outline-campus-700
+    aria-[invalid=true]:border-red-600;
+}
