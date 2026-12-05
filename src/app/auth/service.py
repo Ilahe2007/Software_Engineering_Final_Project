@@ -1,8 +1,8 @@
-"""Registration, login with brute-force protection, logout and role changes."""
+"""Registration, login with brute-force protection, logout, password and role changes."""
 from datetime import datetime, timedelta
 
 from flask import current_app
-from werkzeug.exceptions import Conflict, NotFound, TooManyRequests, Unauthorized
+from werkzeug.exceptions import Conflict, Forbidden, NotFound, TooManyRequests, Unauthorized
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from ..models import User
@@ -12,6 +12,7 @@ from ..repositories import UserRepository
 # cannot be used to find out which emails have an account.
 LOGIN_FAILED = "Invalid email or password."
 ACCOUNT_LOCKED = "Too many failed logins. Try again later."
+WRONG_CURRENT_PASSWORD = "The current password is incorrect."
 
 # Checked when the email is unknown, so that answer takes as long as a real
 # password check. Otherwise response times would reveal which emails exist.
@@ -63,7 +64,7 @@ class AuthService:
     def _record_failure(self, user, now, max_failed, lockout_minutes):
         user.failed_login_count += 1
         current_app.logger.warning(
-            "Login failed: user_id=%s attempt=%s", user.id, user.failed_login_count
+            "Wrong password: user_id=%s attempt=%s", user.id, user.failed_login_count
         )
         if user.failed_login_count >= max_failed:
             user.locked_until = now + timedelta(minutes=lockout_minutes)
@@ -72,6 +73,25 @@ class AuthService:
                 "Account locked: user_id=%s until=%s", user.id, user.locked_until.isoformat(timespec="minutes")
             )
         self._users.save()
+
+    def change_password(self, user, current_password, new_password, max_failed, lockout_minutes):
+        now = datetime.now()
+        # Someone holding a stolen token must not be able to guess the current password
+        # here instead of at /login, so wrong answers count toward the same lockout.
+        if user.locked_until and user.locked_until > now:
+            raise TooManyRequests(ACCOUNT_LOCKED)
+        if not check_password_hash(user.password_hash, current_password):
+            self._record_failure(user, now, max_failed, lockout_minutes)
+            raise Forbidden(WRONG_CURRENT_PASSWORD)
+
+        user.password_hash = generate_password_hash(new_password)
+        user.failed_login_count = 0
+        user.locked_until = None
+        # Every session, on every device, ends: if the old password leaked, so may have its tokens.
+        user.token_version += 1
+        self._users.save()
+        current_app.logger.warning("Password changed: user_id=%s", user.id)
+        return user
 
     def logout(self, user):
         # Tokens are not stored, so they cannot be deleted. Raising the version
