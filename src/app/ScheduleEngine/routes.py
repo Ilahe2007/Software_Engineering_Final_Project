@@ -3,8 +3,8 @@
 from flask import Blueprint, jsonify, request
 
 from ..auth.decorators import current_user, role_required
-from ..errors import ValidationError
 from .service import ScheduleService
+from .validators import validate_publish_body, validate_schedule_id
 
 bp = Blueprint("admin_schedule", __name__)
 
@@ -38,7 +38,7 @@ def conflicts():
       404: {description: Schedule does not exist.}
     """
     schedule_id = request.args.get("schedule_id", type=int)
-    return jsonify(ScheduleService().conflicts(_validate_id(schedule_id)))
+    return jsonify(ScheduleService().conflicts(validate_schedule_id(schedule_id)))
 
 
 @bp.post("/publish")
@@ -57,18 +57,22 @@ def publish():
           required: [schedule_id]
           properties:
             schedule_id: {type: integer, minimum: 1}
+            activity_participants:
+              type: array
+              description: Affected teacher and student account IDs for activities in this draft.
+              items:
+                type: object
+                required: [activity_id, user_ids]
+                properties:
+                  activity_id: {type: integer, minimum: 1}
+                  user_ids:
+                    type: array
+                    items: {type: integer, minimum: 1}
     responses:
       200: {description: Published schedule ID and assignment count.}
-      400: {description: A positive schedule ID is required.}
+      400: {description: Invalid schedule ID or activity participants.}
       404: {description: Schedule does not exist.}
       409: {description: The schedule has conflicts, is stale, or was already published.}
     """
-    body = request.get_json(silent=True)
-    schedule_id = body.get("schedule_id") if isinstance(body, dict) else None
-    return jsonify(ScheduleService().publish(_validate_id(schedule_id), current_user().id))
-
-
-def _validate_id(schedule_id):
-    if type(schedule_id) is not int or not 1 <= schedule_id <= 2_147_483_647:
-        raise ValidationError({"schedule_id": "must be a positive integer"})
-    return schedule_id
+    schedule_id, activity_participants = validate_publish_body(request.get_json(silent=True))
+    return jsonify(ScheduleService().publish(schedule_id, current_user().id, activity_participants))

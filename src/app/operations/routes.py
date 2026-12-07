@@ -8,10 +8,21 @@ from .service import room_utilization
 from .validators import parse_page, parse_stats_date
 
 
+def _notification_response(row):
+    notification = dict(row)
+    notification["occurred_at"] = f"{row['occurred_at'].isoformat()}Z"
+    # Keep the existing booking response shape and expose schedule_id for schedule events.
+    if row["schedule_id"] is None:
+        del notification["schedule_id"]
+    else:
+        del notification["booking_id"]
+    return notification
+
+
 @bp.get("/notifications/me")
 @login_required
 def my_notifications():
-    """List my notifications, newest first.
+    """List my booking and schedule notifications, newest first.
     ---
     tags: [Notifications]
     security: [{Bearer: []}]
@@ -25,7 +36,8 @@ def my_notifications():
     """
     limit, offset = parse_page(request.args)
     items = EventRecordRepository().notifications_for_user(current_user().id, limit, offset)
-    return jsonify(count=len(items), limit=limit, offset=offset, notifications=[item.to_dict() for item in items])
+    notifications = [_notification_response(item) for item in items]
+    return jsonify(count=len(notifications), limit=limit, offset=offset, notifications=notifications)
 
 
 @bp.get("/admin/audit-log")

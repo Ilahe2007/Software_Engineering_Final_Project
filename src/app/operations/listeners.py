@@ -23,6 +23,25 @@ def notify_booking_owner(event):
     EventRecordRepository().add_once(notification, (notification.user_id, notification.event_id))
 
 
+class ScheduleNotificationListener:
+    """Observer that delivers a published schedule event to its affected accounts."""
+
+    def __init__(self, records):
+        self._records = records
+
+    def __call__(self, event):
+        user_ids = event.payload.get("recipient_user_ids")
+        if not user_ids:
+            return
+        self._records.add_schedule_notifications(
+            user_ids=user_ids,
+            event_id=event.event_id,
+            occurred_at=event.occurred_at.astimezone(UTC).replace(tzinfo=None),
+            schedule_id=event.payload["schedule"]["id"],
+            message="An academic schedule was published for one or more of your activities.",
+        )
+
+
 def record_audit_event(event):
     if event.event_type == "SchedulePublished":
         schedule = event.payload["schedule"]
@@ -46,3 +65,4 @@ def register_event_listeners(publisher):
         publisher.subscribe(event_type, record_audit_event)
         publisher.subscribe(event_type, notify_booking_owner)
     publisher.subscribe("SchedulePublished", record_audit_event)
+    publisher.subscribe("SchedulePublished", ScheduleNotificationListener(EventRecordRepository()))

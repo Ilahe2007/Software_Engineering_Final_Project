@@ -126,12 +126,13 @@ for how login, roles and bookings are protected.
 
 | Method | Path | Who | What |
 |--------|------|-----|------|
-| GET | `/api/v1/notifications/me` | Signed-in user | Notifications for their own confirmed and cancelled bookings |
+| GET | `/api/v1/notifications/me` | Signed-in user | Notifications for their bookings and published schedules affecting them |
 | GET | `/api/v1/admin/audit-log` | Admin | Booking and schedule publication events, with their actor and event time |
 | GET | `/api/v1/admin/stats?date=2026-12-01` | Admin | Busy and free minutes and utilization percentage for each active room |
 
 Notifications and audit records are sorted newest first. Both endpoints accept
 `limit` (1–100, default 50) and `offset` (default 0).
+Booking notifications include `booking_id`. Schedule notifications include `schedule_id`.
 
 Room utilization uses confirmed bookings and published academic activities
 within the configured opening hours. Overlapping slots count once. If omitted,
@@ -186,6 +187,24 @@ Send an admin bearer token with each request. Import or create activities in
    resolve the issue and generate a new draft.
 
 Published activities appear as busy time in room availability.
+
+To notify affected teachers and students, include their account IDs for each
+assigned activity in the publish request.
+
+```json
+{
+  "schedule_id": 3,
+  "activity_participants": [
+    { "activity_id": 12, "user_ids": [41, 52] },
+    { "activity_id": 13, "user_ids": [52] }
+  ]
+}
+```
+
+Use activity IDs from the draft's assignments and active teacher or student
+account IDs. Every listed account gets one notification per publication, even
+when it appears on several activities. Omit `activity_participants` to publish
+and audit the schedule without sending notifications.
 
 ## Benchmark the Schedule Engine
 

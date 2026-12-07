@@ -34,9 +34,11 @@ Required payload: `booking` with `id`, `user_id`, `room_id`, `title`, `start`, a
 
 Required payload: `schedule` with `id` and `assignment_count`. Include a stable `version` only if the schedule implementation has one. Do not include the full assignment list; consumers can retrieve the published schedule through its owning service.
 
+Optional payload: `recipient_user_ids` contains the distinct active teacher and student account IDs supplied by the publishing admin for the assigned activities. An omitted list means the audit listener runs without sending notifications.
+
 ## Initial consumer intent and integration boundary
 
-- Notifications: booking events notify the booking owner. Schedule publication currently produces an audit record. Schedule notifications await confirmation of the audience from the schedule owner.
+- Notifications: booking events notify the booking owner. Schedule publications notify the affected teachers and students supplied in the publish request. The notification repository checks account eligibility again at delivery.
 - Audit log: record all three event types with event time and actor. Store booking, owner, and room IDs for booking events, and the schedule ID and assignment count for schedule publication.
 - Listeners run in separate app-scoped database sessions. The database keeps one audit record per event ID and one notification per recipient and event ID.
 
@@ -44,14 +46,14 @@ Required payload: `schedule` with `id` and `assignment_count`. Include a stable 
 
 - Booking creation: `BookingService.create()` saves through `BookingRepository.add()`, which commits before returning. Build and dispatch `BookingCreated` only after that call succeeds.
 - Booking cancellation: `BookingRepository.cancel()` commits only if it changes a confirmed booking to cancelled. `BookingService.cancel()` dispatches `BookingCancelled` after that commit. The booking owner (`booking.user_id`) and the actor (`user.id`) can differ.
-- Schedule publication: `ScheduleService.publish()` dispatches `SchedulePublished` after applying the assignments and committing. The event uses the published draft's ID and the number of assignments.
+- Schedule publication: `ScheduleService.publish()` dispatches `SchedulePublished` after applying the assignments and committing. The event uses the published draft's ID, the number of assignments, and any validated recipient IDs.
 
 ## Contract acceptance checks
 
 Milestone 1 is ready for implementation when the team agrees that:
 
 1. The three event names, envelope fields, payload fields, timestamp conventions, and post-commit rule above are the shared contract.
-2. Booking notifications go to the booking owner; the schedule notification audience is confirmed with the schedule owner.
+2. Booking notifications go to the booking owner. Schedule notifications go to the affected active teacher and student accounts supplied for the activities in the published draft.
 3. Audit records capture the event type, `event_id`, `occurred_at`, actor, and the event's entity identifiers without credentials or tokens.
 4. Booking event generation happens only after commit; listener failure is logged, and duplicate delivery can be identified by `event_id`.
 5. The schedule owner maps the proposed `schedule.id` and `assignment_count` to the eventual model before `SchedulePublished` is implemented.
