@@ -13,6 +13,7 @@ from .errors import register_error_handlers
 from .events import EventPublisher
 from .extensions import db, swagger
 from .operations.listeners import register_event_listeners
+from .request_logging import register_request_logging
 
 # HS256 needs a key at least as long as its 256-bit output (RFC 7518, section 3.2).
 MIN_SECRET_KEY_BYTES = 32
@@ -22,6 +23,7 @@ def create_app(config_name=None):
     app = Flask(__name__)
     config = get_config(config_name)
     app.config.from_object(config)
+    register_request_logging(app)
 
     if config.__name__ == "ProductionConfig":
         _check_production_settings(app)
