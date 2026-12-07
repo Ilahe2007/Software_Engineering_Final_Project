@@ -2,7 +2,7 @@ services:
   - type: web
     name: unispace-api
     runtime: docker
-    plan: starter
+    plan: free
     region: frankfurt
     branch: main
     autoDeployTrigger: checksPass
@@ -19,8 +19,7 @@ services:
 
 databases:
   - name: unispace-postgres
-    plan: 0.1c-256mb
+    plan: free
     region: frankfurt
     postgresMajorVersion: "16"
-    diskSizeGB: 1
     ipAllowList: []
