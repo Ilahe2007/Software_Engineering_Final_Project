@@ -1,7 +1,7 @@
 import pytest
 
 from app import create_app
-from app.config import DEV_SECRET_KEY, ProductionConfig, get_config
+from app.config import DEV_SECRET_KEY, ProductionConfig, _database_url, get_config
 
 
 def test_testing_config_is_used(app):
@@ -21,6 +21,18 @@ def test_missing_app_env_means_production(monkeypatch):
 
 def test_production_is_not_in_debug_mode():
     assert not getattr(ProductionConfig, "DEBUG", False)
+
+
+@pytest.mark.parametrize("scheme", ["postgres", "postgresql", "postgresql+psycopg"])
+def test_database_url_selects_psycopg_3(monkeypatch, scheme):
+    connection = "user:p%40ss@postgres.example.test:5432/rooms?sslmode=require"
+    monkeypatch.setenv("DATABASE_URL", f"{scheme}://{connection}")
+    assert _database_url() == f"postgresql+psycopg://{connection}"
+
+
+def test_database_url_keeps_the_local_default(monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    assert _database_url("sqlite:///dev.db") == "sqlite:///dev.db"
 
 
 def test_the_old_dev_role_header_no_longer_gives_admin_rights(client):

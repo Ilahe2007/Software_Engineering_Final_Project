@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: unispace-api
+    runtime: docker
+    plan: starter
+    region: frankfurt
+    branch: main
+    autoDeployTrigger: checksPass
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: unispace-postgres
+          property: connectionString
+
+databases:
+  - name: unispace-postgres
+    plan: 0.1c-256mb
+    region: frankfurt
+    postgresMajorVersion: "16"
+    diskSizeGB: 1
+    ipAllowList: []
