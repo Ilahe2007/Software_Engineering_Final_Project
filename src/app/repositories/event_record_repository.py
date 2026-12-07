@@ -1,8 +1,9 @@
 """Store and read notifications and audit records."""
+from sqlalchemy import literal, null, union_all
 from sqlalchemy.exc import IntegrityError
 
 from ..extensions import db
-from ..models import AuditRecord, Notification
+from ..models import AuditRecord, Notification, ScheduleNotification
 
 
 class EventRecordRepository:
@@ -17,14 +18,30 @@ class EventRecordRepository:
                 raise
 
     def notifications_for_user(self, user_id, limit, offset):
+        booking_records = db.select(
+            Notification.event_id,
+            Notification.event_type,
+            Notification.occurred_at,
+            Notification.message,
+            Notification.booking_id,
+            null().label("schedule_id"),
+        ).where(Notification.user_id == user_id)
+        schedule_records = db.select(
+            ScheduleNotification.event_id,
+            literal("SchedulePublished").label("event_type"),
+            ScheduleNotification.occurred_at,
+            ScheduleNotification.message,
+            null().label("booking_id"),
+            ScheduleNotification.schedule_id,
+        ).where(ScheduleNotification.user_id == user_id)
+        records = union_all(booking_records, schedule_records).subquery()
         query = (
-            db.select(Notification)
-            .where(Notification.user_id == user_id)
-            .order_by(Notification.occurred_at.desc(), Notification.event_id.desc())
+            db.select(records)
+            .order_by(records.c.occurred_at.desc(), records.c.event_id.desc())
             .limit(limit)
             .offset(offset)
         )
-        return list(db.session.scalars(query))
+        return db.session.execute(query).mappings().all()
 
     def audit_log(self, limit, offset):
         query = (

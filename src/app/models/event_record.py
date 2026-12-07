@@ -14,14 +14,17 @@ class Notification(db.Model):
 
     __table_args__ = (db.Index("ix_notifications_user_time", "user_id", "occurred_at", "event_id"),)
 
-    def to_dict(self):
-        return {
-            "event_id": self.event_id,
-            "event_type": self.event_type,
-            "occurred_at": f"{self.occurred_at.isoformat()}Z",
-            "booking_id": self.booking_id,
-            "message": self.message,
-        }
+
+class ScheduleNotification(db.Model):
+    __tablename__ = "schedule_notifications"
+
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    event_id = db.Column(db.String(36), primary_key=True)
+    occurred_at = db.Column(db.DateTime, nullable=False)  # UTC
+    schedule_id = db.Column(db.Integer, nullable=False)
+    message = db.Column(db.Text, nullable=False)
+
+    __table_args__ = (db.Index("ix_schedule_notifications_user_time", "user_id", "occurred_at", "event_id"),)
 
 
 class AuditRecord(db.Model):
