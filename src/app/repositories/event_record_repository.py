@@ -1,12 +1,17 @@
 """Store and read notifications and audit records."""
 from sqlalchemy import literal, null, union_all
+from sqlalchemy.dialects.postgresql import insert as postgresql_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 
 from ..extensions import db
 from ..models import AuditRecord, Notification, ScheduleNotification
+from .user_repository import UserRepository
 
 
 class EventRecordRepository:
+    """Repository for notification and audit records."""
+
     def add_once(self, record, identity):
         """Use the primary key to make repeated or concurrent delivery idempotent."""
         db.session.add(record)
@@ -16,6 +21,19 @@ class EventRecordRepository:
             db.session.rollback()
             if db.session.get(type(record), identity) is None:
                 raise
+
+    def add_schedule_notifications(self, user_ids, event_id, occurred_at, schedule_id, message):
+        recipients = UserRepository.select_active_schedule_participant_ids(user_ids)
+        records = recipients.add_columns(
+            literal(event_id), literal(occurred_at), literal(schedule_id), literal(message),
+        )
+        # Store each publication's notifications in one transaction, even on repeated delivery.
+        insert = postgresql_insert if db.engine.dialect.name == "postgresql" else sqlite_insert
+        statement = insert(ScheduleNotification).from_select(
+            ("user_id", "event_id", "occurred_at", "schedule_id", "message"), records,
+        ).on_conflict_do_nothing(index_elements=("user_id", "event_id"))
+        db.session.execute(statement)
+        db.session.commit()
 
     def notifications_for_user(self, user_id, limit, offset):
         booking_records = db.select(

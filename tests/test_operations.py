@@ -7,6 +7,7 @@ from app.events import DomainEvent, get_event_publisher
 from app.extensions import db
 from app.models import Activity, AuditRecord, Booking, Notification, RoomType, ScheduleNotification
 from app.repositories.event_record_repository import EventRecordRepository
+from app.ScheduleEngine.repository import ScheduleRepository
 
 BOOKINGS = "/api/v1/bookings"
 NOTIFICATIONS = "/api/v1/notifications/me"
@@ -149,7 +150,9 @@ def test_replayed_event_is_stored_once_and_audit_keeps_only_approved_fields(
     assert "Domain event listener failed" not in caplog.text
 
 
-def test_schedule_publication_is_audited(client, seeded, admin_headers, admin_user, day):
+def test_schedule_publication_without_participants_is_only_audited(
+    client, seeded, admin_headers, admin_user, student_headers, teacher_headers, day,
+):
     db.session.add(_activity(day, "10:00", "12:00"))
     db.session.commit()
     generated = client.post(f"{SCHEDULE}/generate", headers=admin_headers)
@@ -163,7 +166,137 @@ def test_schedule_publication_is_audited(client, seeded, admin_headers, admin_us
     assert record["event_type"] == "SchedulePublished"
     assert record["actor_user_id"] == admin_user.id
     assert record["details"] == {"schedule": {"id": schedule_id, "assignment_count": 1}}
-    assert client.get(NOTIFICATIONS, headers=admin_headers).get_json()["notifications"] == []
+    for headers in (admin_headers, student_headers, teacher_headers):
+        assert client.get(NOTIFICATIONS, headers=headers).get_json()["notifications"] == []
+
+
+def test_schedule_publication_notifies_each_affected_teacher_and_student_once(
+    client, seeded, admin_headers, student_user, student_headers, other_student_headers,
+    teacher_headers, headers_for, make_user, day,
+):
+    teacher = make_user("teacher")
+    activities = [_activity(day, "10:00", "12:00"), _activity(day, "12:00", "14:00")]
+    db.session.add_all(activities)
+    db.session.commit()
+    generated = client.post(f"{SCHEDULE}/generate", headers=admin_headers)
+    assert generated.status_code == 201
+    schedule_id = generated.get_json()["schedule_id"]
+    publisher = get_event_publisher()
+    events = []
+    publisher.subscribe("SchedulePublished", events.append)
+
+    response = client.post(f"{SCHEDULE}/publish", headers=admin_headers, json={
+        "schedule_id": schedule_id,
+        "activity_participants": [
+            {"activity_id": activities[0].id, "user_ids": [teacher.id, student_user.id, student_user.id]},
+            {"activity_id": activities[1].id, "user_ids": [student_user.id]},
+        ],
+    })
+    assert response.status_code == 200
+    assert all(activity.status == "published" for activity in activities)
+    [event] = events
+    publisher.publish(event)
+    for headers in (student_headers, headers_for(teacher)):
+        [notice] = client.get(NOTIFICATIONS, headers=headers).get_json()["notifications"]
+        assert notice["event_type"] == "SchedulePublished"
+        assert notice["event_id"] == event.event_id
+        assert notice["schedule_id"] == schedule_id
+    for headers in (other_student_headers, teacher_headers, admin_headers):
+        assert client.get(NOTIFICATIONS, headers=headers).get_json()["notifications"] == []
+    [record] = client.get(AUDIT_LOG, headers=admin_headers).get_json()["records"]
+    assert record["event_id"] == event.event_id
+    assert record["details"] == {"schedule": {"id": schedule_id, "assignment_count": 2}}
+
+
+@pytest.mark.parametrize("invalid", ["unassigned_activity", "inactive_user", "missing_user", "admin_account"])
+def test_invalid_schedule_participants_leave_the_draft_unpublished(
+    client, seeded, admin_user, admin_headers, student_user, day, invalid,
+):
+    activity = _activity(day, "10:00", "12:00")
+    db.session.add(activity)
+    db.session.commit()
+    schedule_id = client.post(f"{SCHEDULE}/generate", headers=admin_headers).get_json()["schedule_id"]
+    user_ids = [student_user.id]
+    activity_id = activity.id
+    invalid_field = "user_ids"
+    if invalid == "unassigned_activity":
+        activity_id += 1
+        invalid_field = "activity_id"
+    elif invalid == "inactive_user":
+        student_user.is_active = False
+        db.session.commit()
+    elif invalid == "missing_user":
+        user_ids.append(max(student_user.id, admin_user.id) + 1)
+    else:
+        user_ids.append(admin_user.id)
+
+    response = client.post(f"{SCHEDULE}/publish", headers=admin_headers, json={
+        "schedule_id": schedule_id,
+        "activity_participants": [{"activity_id": activity_id, "user_ids": user_ids}],
+    })
+
+    assert response.status_code == 400
+    assert f"activity_participants.{invalid_field}" in response.get_json()["details"]
+    assert activity.status == "draft"
+    assert ScheduleRepository().get_draft(schedule_id).status == "draft"
+    assert client.get(AUDIT_LOG, headers=admin_headers).get_json()["records"] == []
+    assert db.session.scalar(db.select(db.func.count()).select_from(ScheduleNotification)) == 0
+
+
+def test_schedule_participant_fields_are_validated_together(client, admin_headers):
+    response = client.post(f"{SCHEDULE}/publish", headers=admin_headers, json={
+        "schedule_id": True,
+        "activity_participants": [None, {"activity_id": -1, "user_ids": [True]}],
+    })
+
+    assert response.status_code == 400
+    assert set(response.get_json()["details"]) == {
+        "schedule_id", "activity_participants[0]", "activity_participants[1].activity_id",
+        "activity_participants[1].user_ids",
+    }
+
+
+def test_failed_schedule_commit_leaves_no_audit_or_notifications(
+    client, seeded, admin_headers, student_user, student_headers, day, monkeypatch,
+):
+    activity = _activity(day, "10:00", "12:00")
+    db.session.add(activity)
+    db.session.commit()
+    schedule_id = client.post(f"{SCHEDULE}/generate", headers=admin_headers).get_json()["schedule_id"]
+
+    def fail_commit(repository):
+        db.session.flush()
+        raise RuntimeError("Schedule commit failed")
+
+    monkeypatch.setattr(ScheduleRepository, "commit", fail_commit)
+    with pytest.raises(RuntimeError, match="Schedule commit failed"):
+        client.post(f"{SCHEDULE}/publish", headers=admin_headers, json={
+            "schedule_id": schedule_id,
+            "activity_participants": [{"activity_id": activity.id, "user_ids": [student_user.id]}],
+        })
+
+    assert activity.status == "draft"
+    assert ScheduleRepository().get_draft(schedule_id).status == "draft"
+    assert client.get(NOTIFICATIONS, headers=student_headers).get_json()["notifications"] == []
+    assert client.get(AUDIT_LOG, headers=admin_headers).get_json()["records"] == []
+
+
+def test_schedule_listener_checks_account_eligibility_when_it_writes(
+    client, student_headers, student_user, admin_user, make_user,
+):
+    inactive = make_user("teacher")
+    inactive.is_active = False
+    db.session.commit()
+    event = DomainEvent("SchedulePublished", admin_user.id, {
+        "schedule": {"id": 20, "assignment_count": 1},
+        "recipient_user_ids": [student_user.id, admin_user.id, inactive.id, inactive.id + 1],
+    })
+
+    get_event_publisher().publish(event)
+
+    [notice] = client.get(NOTIFICATIONS, headers=student_headers).get_json()["notifications"]
+    assert notice["schedule_id"] == 20
+    assert db.session.scalar(db.select(db.func.count()).select_from(ScheduleNotification)) == 1
 
 
 def test_listener_database_failure_preserves_booking_and_other_listener(

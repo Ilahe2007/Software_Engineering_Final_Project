@@ -6,8 +6,9 @@ from dataclasses import asdict
 from flask import current_app
 from werkzeug.exceptions import Conflict, NotFound
 
+from ..errors import ValidationError
 from ..events import DomainEvent, get_event_publisher
-from ..repositories import BookingRepository, RoomRepository
+from ..repositories import BookingRepository, RoomRepository, UserRepository
 from .allocator import Activity, GreedyAllocator, Room
 from .constraints import TimeInterval
 from .repository import ScheduleRepository
@@ -42,6 +43,7 @@ class ScheduleService:
         self.schedules = ScheduleRepository()
         self.rooms = RoomRepository()
         self.bookings = BookingRepository()
+        self.users = UserRepository()
         self.strategy = GreedyAllocator()
 
     def _blocked(self, rooms, activities):
@@ -89,7 +91,7 @@ class ScheduleService:
             "conflicts": draft.report["conflicts"],
         }
 
-    def publish(self, schedule_id, actor_id):
+    def publish(self, schedule_id, actor_id, activity_participants=None):
         try:
             draft = self._get_draft(schedule_id)
             if draft.report["conflicts"]:
@@ -97,15 +99,33 @@ class ScheduleService:
             if not self.schedules.claim_draft(schedule_id):
                 raise Conflict("This schedule has already been published.")
             assignments = draft.report["assignments"]
+            recipient_user_ids = self._resolve_recipient_user_ids(assignments, activity_participants)
             self._apply_assignments(assignments, draft.activity_snapshot)
             self.schedules.commit()
         except Exception:
             self.schedules.rollback()
             raise
 
-        details = {"id": schedule_id, "assignment_count": len(assignments)}
-        get_event_publisher().publish(DomainEvent("SchedulePublished", actor_id, {"schedule": details}))
+        payload = {"schedule": {"id": schedule_id, "assignment_count": len(assignments)}}
+        if recipient_user_ids:
+            payload["recipient_user_ids"] = sorted(recipient_user_ids)
+        get_event_publisher().publish(DomainEvent("SchedulePublished", actor_id, payload))
         return {"schedule_id": schedule_id, "status": "published", "assignment_count": len(assignments)}
+
+    def _resolve_recipient_user_ids(self, assignments, activity_participants):
+        if not activity_participants:
+            return set()
+
+        activity_ids = {assignment["activity_id"] for assignment in assignments}
+        recipient_user_ids = {user_id for user_ids in activity_participants.values() for user_id in user_ids}
+        errors = {}
+        if activity_participants.keys() - activity_ids:
+            errors["activity_participants.activity_id"] = "must refer to an activity assigned in this schedule"
+        if recipient_user_ids and self.users.active_schedule_participant_ids(recipient_user_ids) != recipient_user_ids:
+            errors["activity_participants.user_ids"] = "must refer to active teacher or student accounts"
+        if errors:
+            raise ValidationError(errors)
+        return recipient_user_ids
 
     def _get_draft(self, schedule_id):
         draft = self.schedules.get_draft(schedule_id)
