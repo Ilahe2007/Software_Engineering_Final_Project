@@ -15,9 +15,9 @@ DEV_SECRET_KEY = "dev-only-change-me-this-key-is-public"  # nosec B105
 
 def _database_url(default=None):
     url = os.environ.get("DATABASE_URL", default)
-    # Render and Heroku give "postgres://", but SQLAlchemy wants "postgresql://".
-    if url and url.startswith("postgres://"):
-        url = url.replace("postgres://", "postgresql://", 1)
+    # Managed database URLs omit the driver. Use the Psycopg 3 driver we install.
+    if url and url.startswith(("postgres://", "postgresql://")):
+        return f"postgresql+psycopg://{url.split('://', 1)[1]}"
     return url
 
 
