@@ -1,7 +1,7 @@
 """Start the app.
 
 Local development:   python src/run.py --dev
-Docker / Render:     python run.py          (uses APP_ENV, production if not set)
+Docker / Render:     gunicorn run:app       (uses APP_ENV, production if not set)
 
 Render gives the port in the PORT environment variable; locally it is 5000.
 """
