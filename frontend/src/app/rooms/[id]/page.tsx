@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { RoomBooking } from "./room-booking";
 import { apiMessage, campusTime, roomFilters, roomRequest, type Query, type RoomDay } from "../../../lib/rooms";
 
 export const metadata = { title: "Room details" };
@@ -58,17 +57,13 @@ export default async function RoomDetails({ params, searchParams }: {
         const start = selectedStart >= slot.start && selectedEnd <= slot.end && selectedStart < selectedEnd && selectedStart >= nextMinute
           ? selectedStart : [slot.start, nextMinute].sort()[1];
         const end = start === selectedStart && selectedEnd <= slot.end && selectedEnd > start ? selectedEnd : slot.end;
-        const bookingQuery = new URLSearchParams(filters);
-        bookingQuery.set("bookStart", start.slice(11));
-        bookingQuery.set("bookEnd", end.slice(11));
+        const bookingQuery = new URLSearchParams({ date, start: start.slice(11), end: end.slice(11) });
         return <li key={i} className={"grid gap-2 border-l-2 p-3 sm:grid-cols-[10rem_1fr_auto] sm:items-center " + (slot.available ? "border-campus-700 bg-campus-50" : "border-ink-muted bg-paper/50")}>
           <span className="font-mono">{slot.start.slice(11)} – {slot.end.slice(11)}</span>
           <span>{slot.available ? "Free" : "Busy"}{slot.kind && " · " + slot.kind}</span>
-          {slot.available && start < end && <Link className="text-campus-700 underline" href={"?" + bookingQuery + "#booking"}>Book this slot</Link>}
+          {slot.available && start < end && <Link className="text-campus-700 underline" href={"/rooms/" + id + "/book?" + bookingQuery}>Book this slot</Link>}
         </li>;
       })}</ol>
     </section>
-    {typeof query.bookStart === "string" && typeof query.bookEnd === "string" &&
-      <RoomBooking key={[id,date,query.bookStart,query.bookEnd].join("/")} room={room} date={date} start={query.bookStart} end={query.bookEnd}/>}
   </>;
 }

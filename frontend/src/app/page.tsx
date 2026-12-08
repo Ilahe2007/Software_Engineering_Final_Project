@@ -38,7 +38,12 @@ export default async function Home() {
           {account.email}
         </p>
       </div>
-      <Link href="/rooms" className="mt-4 inline-block font-medium text-campus-700 underline">Find a room</Link>
+      <Link
+        href="/rooms"
+        className="mt-4 inline-block font-medium text-campus-700 underline"
+      >
+        Find a room
+      </Link>
     </AuthPanel>
   );
 }
