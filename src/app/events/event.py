@@ -5,8 +5,8 @@ from types import MappingProxyType
 from typing import Any, Literal, Mapping
 from uuid import uuid4
 
-EVENT_TYPES = ("BookingCreated", "BookingCancelled", "SchedulePublished")
-EventType = Literal["BookingCreated", "BookingCancelled", "SchedulePublished"]
+EVENT_TYPES = ("BookingCreated", "BookingCancelled", "BookingRescheduled", "SchedulePublished")
+EventType = Literal["BookingCreated", "BookingCancelled", "BookingRescheduled", "SchedulePublished"]
 
 
 @dataclass(frozen=True)

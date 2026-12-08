@@ -33,10 +33,15 @@ def _parse_local_time(value, field, errors):
     return parsed.replace(second=0, microsecond=0)
 
 
-def validate_booking_payload(data):
-    """Returns the clean booking fields. Raises ValidationError listing every problem at once."""
+def validate_booking_payload(data, partial=False):
+    """Returns the clean booking fields. Raises ValidationError listing every problem at once.
+
+    partial=True is for changing a booking: every field is optional, but at least one must be sent.
+    """
     if not isinstance(data, dict):
         raise ValidationError({"body": "must be a JSON object"})
+    if partial and not data:
+        raise ValidationError({"body": f"send at least one of: {', '.join(sorted(BOOKING_FIELDS))}"})
 
     errors = {}
     # Refusing unknown fields stops mass assignment: a client cannot set
@@ -44,8 +49,9 @@ def validate_booking_payload(data):
     unknown = set(data) - BOOKING_FIELDS
     if unknown:
         errors["unknown_fields"] = f"not allowed: {', '.join(sorted(unknown))}"
-    for field in sorted(REQUIRED_FIELDS - set(data)):
-        errors[field] = "is required"
+    if not partial:
+        for field in sorted(REQUIRED_FIELDS - set(data)):
+            errors[field] = "is required"
 
     clean = {"room_type": None, "equipment": frozenset()}
 

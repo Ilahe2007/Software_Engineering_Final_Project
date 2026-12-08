@@ -29,6 +29,8 @@ class BookingRequest:
     attendees: int
     required_room_type: str | None = None
     required_equipment: frozenset = frozenset()
+    # When a booking is moved, its old slot must not count as a clash.
+    replaces_booking_id: int | None = None
 
 
 class BookingCheck:
@@ -114,7 +116,9 @@ class OverlapCheck(BookingCheck):
         self._bookings = bookings
 
     def check(self, request):
-        clashes = self._bookings.find_overlapping(request.room.id, request.start, request.end)
+        clashes = self._bookings.find_overlapping(
+            request.room.id, request.start, request.end, ignore_booking_id=request.replaces_booking_id
+        )
         if clashes:
             other = clashes[0]
             raise Conflict(

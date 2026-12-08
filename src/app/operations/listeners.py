@@ -7,6 +7,7 @@ from ..repositories.event_record_repository import EventRecordRepository
 BOOKING_MESSAGES = {
     "BookingCreated": "Your booking “{title}” was confirmed.",
     "BookingCancelled": "Your booking “{title}” was cancelled.",
+    "BookingRescheduled": "Your booking “{title}” was changed.",
 }
 
 
