@@ -23,8 +23,11 @@ class BookingRepository:
         """
         return db.session.scalar(db.select(Room).where(Room.id == room_id).with_for_update())
 
-    def find_overlapping(self, room_id, start, end):
-        """Confirmed bookings of this room that share at least one minute with [start, end)."""
+    def find_overlapping(self, room_id, start, end, ignore_booking_id=None):
+        """Confirmed bookings of this room that share at least one minute with [start, end).
+
+        ignore_booking_id leaves out the booking being moved, so it does not clash with itself.
+        """
         query = (
             db.select(Booking)
             .where(
@@ -35,6 +38,8 @@ class BookingRepository:
             )
             .order_by(Booking.start_time)
         )
+        if ignore_booking_id is not None:
+            query = query.where(Booking.id != ignore_booking_id)
         return list(db.session.scalars(query))
 
     def find_confirmed_in_rooms(self, room_ids, start, end):
@@ -71,6 +76,20 @@ class BookingRepository:
             db.update(Booking)
             .where(Booking.id == booking_id, Booking.status == "confirmed")
             .values(status="cancelled", cancelled_at=cancelled_at)
+            .execution_options(synchronize_session=False)
+        )
+        if result.rowcount == 0:
+            db.session.rollback()
+            return False
+        db.session.commit()
+        return True
+
+    def reschedule(self, booking_id, values):
+        """Commit the new room, time or details only if the booking is still confirmed."""
+        result = db.session.execute(
+            db.update(Booking)
+            .where(Booking.id == booking_id, Booking.status == "confirmed")
+            .values(**values)
             .execution_options(synchronize_session=False)
         )
         if result.rowcount == 0:

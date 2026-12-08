@@ -45,10 +45,11 @@ Admins promote other users with `PATCH /api/v1/auth/users/<id>/role`.
 | **R**epudiation | "I never cancelled that booking" | Bookings are cancelled, not deleted (`cancelled_at`); logins, lockouts, role changes and 403s are logged | — |
 | **I**nformation disclosure | Read the password database | Only salted scrypt hashes are stored | `test_password_is_stored_only_as_a_salted_hash` |
 | Information disclosure | Personal data left behind after an account is deleted | Email and name are replaced; only the id stays, for the booking history and audit log | `test_personal_data_is_removed` |
-| Information disclosure | Look at other users' bookings by changing the id (IDOR / BOLA) | Not the owner (and not admin) → 404, the same as "does not exist" | `test_cannot_cancel_someone_elses_booking` |
+| Information disclosure | Look at or change other users' bookings by changing the id (IDOR / BOLA) | Not the owner (and not admin) → 404, the same as "does not exist" | `test_cannot_cancel_someone_elses_booking`, `test_cannot_change_someone_elses_booking` |
 | Information disclosure | Tokens kept in browser or proxy caches | `Cache-Control: no-store` on every `/api/` response | `test_api_responses_carry_security_headers` |
 | **D**enial of service | Send a 10 MB password to make hashing slow | Passwords limited to 128 characters | `test_register_refuses_a_huge_password` |
 | Denial of service | Two people book the same room at the same moment | Room row locked (`SELECT ... FOR UPDATE`) and overlap rechecked inside one transaction | `test_room_is_locked_before_the_overlap_check` |
+| Tampering | Move a booking onto a taken slot, or past the checks, by changing it instead of creating it | A change goes through the same chain of checks and room lock as a new booking; only the booking's own old slot is ignored | `test_cannot_move_onto_someone_elses_booking`, `test_the_new_version_passes_the_same_checks_as_a_new_booking` |
 | **E**levation of privilege | Register with `"role": "admin"` | `role` is not an allowed field; registration is always `student` | `test_register_cannot_choose_the_admin_role` |
 | Elevation of privilege | Student calls an admin endpoint | `@role_required("admin")`; the role is read from the database, not from the token | `test_create_room_needs_admin`, `test_student_cannot_change_roles` |
 | Denial of service | The only admin deletes their account and nobody can manage the system | Refused with 409 while no other active admin exists | `test_the_only_admin_cannot_delete_their_account` |

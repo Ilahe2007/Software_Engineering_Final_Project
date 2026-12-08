@@ -8,6 +8,7 @@ This document defines the Milestone 1 contracts for Teymur's event and operation
 |---|---|---|
 | `BookingCreated` | A booking was successfully persisted as confirmed. | Booking creation service |
 | `BookingCancelled` | A confirmed booking was successfully changed to cancelled. | Booking cancellation service |
+| `BookingRescheduled` | A confirmed booking was moved to another time or room, or its title or attendees changed. | Booking change service |
 | `SchedulePublished` | An administrator successfully published an academic schedule. | Schedule publishing service |
 
 Names are stable, past-tense domain event names. Payloads contain identifiers and domain facts, not ORM objects, passwords, access tokens, or rendered notification text.
@@ -30,6 +31,10 @@ Required payload: `booking` with `id`, `user_id`, `room_id`, `title`, `attendees
 
 Required payload: `booking` with `id`, `user_id`, `room_id`, `title`, `start`, and `end`. It represents the committed transition to `cancelled`; emit once for a successful transition from `confirmed`. An admin can be the actor while `user_id` remains the booking owner.
 
+### `BookingRescheduled`
+
+Required payload: `booking` with `id`, `user_id`, `room_id`, `title`, `attendees`, `start`, and `end`, holding the committed new values, and `previous` with the old `room_id`, `start`, and `end`. An admin can be the actor while `user_id` remains the booking owner.
+
 ### `SchedulePublished`
 
 Required payload: `schedule` with `id` and `assignment_count`. Include a stable `version` only if the schedule implementation has one. Do not include the full assignment list; consumers can retrieve the published schedule through its owning service.
@@ -39,13 +44,14 @@ Optional payload: `recipient_user_ids` contains the distinct active teacher and 
 ## Initial consumer intent and integration boundary
 
 - Notifications: booking events notify the booking owner. Schedule publications notify the affected teachers and students supplied in the publish request. The notification repository checks account eligibility again at delivery.
-- Audit log: record all three event types with event time and actor. Store booking, owner, and room IDs for booking events, and the schedule ID and assignment count for schedule publication.
+- Audit log: record every event type with event time and actor. Store booking, owner, and room IDs for booking events, and the schedule ID and assignment count for schedule publication.
 - Listeners run in separate app-scoped database sessions. The database keeps one audit record per event ID and one notification per recipient and event ID.
 
 ## Publisher integration points
 
 - Booking creation: `BookingService.create()` saves through `BookingRepository.add()`, which commits before returning. Build and dispatch `BookingCreated` only after that call succeeds.
 - Booking cancellation: `BookingRepository.cancel()` commits only if it changes a confirmed booking to cancelled. `BookingService.cancel()` dispatches `BookingCancelled` after that commit. The booking owner (`booking.user_id`) and the actor (`user.id`) can differ.
+- Booking change: `BookingRepository.reschedule()` commits only if the booking is still confirmed. `BookingService.reschedule()` dispatches `BookingRescheduled` after that commit.
 - Schedule publication: `ScheduleService.publish()` dispatches `SchedulePublished` after applying the assignments and committing. The event uses the published draft's ID, the number of assignments, and any validated recipient IDs.
 
 ## Contract acceptance checks

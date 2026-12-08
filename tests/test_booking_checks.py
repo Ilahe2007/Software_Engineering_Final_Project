@@ -52,7 +52,7 @@ class FakeBookings:
         self.calls.append("lock_room")
         return self.room
 
-    def find_overlapping(self, room_id, start, end):
+    def find_overlapping(self, room_id, start, end, ignore_booking_id=None):
         self.calls.append("find_overlapping")
         return self.overlapping
 

@@ -1,4 +1,4 @@
-"""Book a free room, list my bookings, cancel a booking."""
+"""Book a free room, list my bookings, change or cancel a booking."""
 from flask import current_app, jsonify, request
 
 from ..auth.decorators import current_user, login_required
@@ -56,6 +56,34 @@ def my_bookings():
     status = parse_status_filter(request.args)
     result = _service().list_for_user(current_user(), status)
     return jsonify(count=len(result), bookings=[booking.to_dict() for booking in result])
+
+
+@bp.patch("/bookings/<int:booking_id>")
+@login_required
+def change_booking(booking_id):
+    """Move one of my bookings to another time or room, or change its title or attendees (admins can change any).
+    ---
+    tags: [Bookings]
+    security: [{Bearer: []}]
+    parameters:
+      - {name: booking_id, in: path, type: integer, required: true}
+      - in: body
+        name: body
+        required: true
+        schema:
+          type: object
+          description: Send only what changes. room_type and equipment are requirements the new room must meet.
+          example: {start: "2026-12-01T14:00", end: "2026-12-01T16:00"}
+    responses:
+      200: {description: Booking changed.}
+      400: {description: "Invalid data, or the room does not fit: time range, capacity, room type, equipment."}
+      401: {description: Not logged in.}
+      404: {description: No such booking among the ones you may see, or no room with this id.}
+      409: {description: "The room is taken at the new time, or the booking is cancelled or has already started."}
+    """
+    changes = validate_booking_payload(request.get_json(silent=True), partial=True)
+    booking = _service().reschedule(current_user(), booking_id, changes)
+    return jsonify(booking.to_dict())
 
 
 @bp.delete("/bookings/<int:booking_id>")

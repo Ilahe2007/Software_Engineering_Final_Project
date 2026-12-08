@@ -119,7 +119,9 @@ An admin can then change roles with `PATCH /api/v1/auth/users/<id>/role`
 (`student`, `teacher`, `admin`). Anyone logged in can change their own password
 with `POST /api/v1/auth/password` (`current_password`, `new_password`); this logs
 out every other session. `DELETE /api/v1/auth/me` (`password`) deletes the
-account and cancels its bookings that have not started yet. See [docs/security.md](docs/security.md)
+account and cancels its bookings that have not started yet. `PATCH /api/v1/bookings/<id>`
+moves a booking to another time or room; the new slot goes through the same checks as a new
+booking. See [docs/security.md](docs/security.md)
 for how login, roles and bookings are protected.
 
 ## Notifications and operations
