@@ -42,7 +42,7 @@ export function NotificationList({ initial }: { initial: Awaited<ReturnType<type
           </div>}
           <div className="grid grid-cols-[3rem_minmax(0,1fr)] gap-3 border-b border-ink/10 px-4 py-4 sm:grid-cols-[4rem_minmax(0,1fr)] sm:px-6">
             <time dateTime={item.occurred_at} aria-label={day + ", " + campusClock.format(instant) + " Baku time"} className="pt-1 font-mono text-sm tabular-nums text-ink-secondary">{campusClock.format(instant)}</time>
-            <div><p className="break-words leading-relaxed">{item.message}</p>
+            <div><p className="wrap-break-words leading-relaxed">{item.message}</p>
               <div className="mt-1 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
                 <span className="text-ink-secondary">{item.event_type.replace(/([a-z])([A-Z])/g, "$1 $2")}</span>
                 {item.booking_id != null && <Link className="text-campus-700 underline underline-offset-4" href="/bookings">My Bookings</Link>}
