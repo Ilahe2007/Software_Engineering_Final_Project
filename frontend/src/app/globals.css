@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+@utility room-button {
+  @apply rounded-lg bg-campus-700 px-4 py-3 font-medium text-white hover:bg-campus-600 disabled:opacity-60;
+}
+
 @theme {
   --font-sans: var(--font-plex-sans), "Segoe UI", system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, monospace;
