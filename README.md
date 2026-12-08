@@ -22,7 +22,7 @@ pytest                             # run the tests
 
 Open **http://localhost:5000/docs/** for the interactive API documentation
 (Swagger UI). `GET /health` reports whether the app and its database are working;
-Render and UptimeRobot use it.
+Render uses this endpoint for deployment health checks.
 
 `--dev` selects the development settings. Without it, and without `APP_ENV`, the
 app starts in production mode and refuses to run until `DATABASE_URL` and
@@ -197,6 +197,20 @@ the Docker image from Git and waits for GitHub checks before automatic deploys.
    issues the TLS certificate, verify `https://<team-host>/health` returns
    `200` and HTTP redirects to HTTPS.
    [Render custom domains](https://render.com/docs/custom-domains)
+
+## Monitoring and rollback
+
+Configure an UptimeRobot HTTPS monitor for the deployed API's public `/health`
+URL at five-minute intervals and select the team member who should receive alerts.
+On an alert, check the public endpoint and open the API service's Logs in Render.
+Each request logs its method, route template, status, duration in milliseconds,
+and request ID. Search for the response's `X-Request-ID` to locate its log entry.
+
+If failures started with a release, open the service's Events in Render and
+roll back to the last known working deploy. This restores the application build;
+database contents and schema changes require separate handling. Verify that
+`/health` returns HTTP 200 and the affected operation works again. After the
+fix reaches `main`, restore auto-deploy with the GitHub checks-passed setting.
 
 ## Generate and publish an academic schedule
 
