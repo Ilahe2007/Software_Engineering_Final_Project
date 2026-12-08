@@ -6,7 +6,7 @@ import { flaskAuthRequest, sessionCookieName } from "../lib/flask-auth";
 
 export default async function Home() {
   const token = (await cookies()).get(sessionCookieName)?.value;
-  if (!token) redirect("/sign-in");
+  if (!token) redirect("/rooms");
 
   const response = await flaskAuthRequest("me", {
     headers: { Authorization: "Bearer " + token },
@@ -38,6 +38,7 @@ export default async function Home() {
           {account.email}
         </p>
       </div>
+      <Link href="/rooms" className="mt-4 inline-block font-medium text-campus-700 underline">Find a room</Link>
     </AuthPanel>
   );
 }

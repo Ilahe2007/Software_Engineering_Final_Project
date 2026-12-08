@@ -10,7 +10,7 @@ export function safeReturnPath(value: unknown): string | undefined {
   if (!/^\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]*$/i.test(pathname)) {
     return undefined;
   }
-  if (/^\/(?:api|_next|sign-in|register)(?:\/|$)/i.test(pathname)) {
+  if (/^\/(?:api|_next|login|sign-in|register)(?:\/|$)/i.test(pathname)) {
     return undefined;
   }
 
@@ -19,7 +19,7 @@ export function safeReturnPath(value: unknown): string | undefined {
 }
 
 export function authPageHref(
-  path: "/sign-in" | "/register",
+  path: "/login" | "/sign-in" | "/register",
   next?: string,
   registered = false,
 ): string {
