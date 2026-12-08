@@ -5,17 +5,21 @@ Flask app from a config. Tests call create_app("testing") to get an isolated
 app with an in-memory database; run.py and Docker call create_app() and get
 the config named by APP_ENV (production if it is not set).
 """
+from pathlib import Path
+
 from flask import Flask
 
 from . import auth
 from .config import DEV_SECRET_KEY, get_config
+from .database import register_db_commands
 from .errors import register_error_handlers
 from .events import EventPublisher
-from .extensions import db, swagger
+from .extensions import db, migrate, swagger
 from .operations.listeners import register_event_listeners
 
 # HS256 needs a key at least as long as its 256-bit output (RFC 7518, section 3.2).
 MIN_SECRET_KEY_BYTES = 32
+MIGRATIONS_DIR = Path(__file__).resolve().parents[2] / "migrations"
 
 
 def create_app(config_name=None):
@@ -30,6 +34,7 @@ def create_app(config_name=None):
     swagger.init_app(app)
     register_error_handlers(app)
     auth.init_app(app)
+    register_db_commands(app)
 
     # Other modules (Part B bookings, Part C imported lectures/exams) add their
     # busy-time sources here. See app/availability/sources.py.
@@ -44,8 +49,11 @@ def create_app(config_name=None):
     with app.app_context():
         from . import models  # noqa: F401  (registers the tables)
 
-        # Until Part C adds migrations (Flask-Migrate/Alembic), create tables directly.
-        db.create_all()
+    migrate.init_app(app, db, directory=str(MIGRATIONS_DIR), render_as_batch=True)
+
+    if app.config.get("AUTO_CREATE_TABLES"):
+        with app.app_context():
+            db.create_all()
 
     return app
 
