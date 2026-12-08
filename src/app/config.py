@@ -25,6 +25,8 @@ class BaseConfig:
     # Signs the login tokens (JWT, HS256). Anyone who knows it can log in as anyone.
     SECRET_KEY = os.environ.get("SECRET_KEY", DEV_SECRET_KEY)
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    # Schema changes are managed by Alembic migrations; only tests auto-create tables.
+    AUTO_CREATE_TABLES = False
 
     # Rooms can be used between these hours. Free slots are computed inside this window.
     OPENING_HOUR = int(os.environ.get("OPENING_HOUR", 8))
@@ -58,6 +60,7 @@ class DevelopmentConfig(BaseConfig):
 
 class TestingConfig(BaseConfig):
     TESTING = True
+    AUTO_CREATE_TABLES = True
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
     SECRET_KEY = "testing-only-secret-key-at-least-32-bytes"  # nosec B105
 

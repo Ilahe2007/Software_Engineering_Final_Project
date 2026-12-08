@@ -140,6 +140,22 @@ Room utilization uses confirmed bookings and published academic activities
 within the configured opening hours. Overlapping slots count once. If omitted,
 `date` defaults to the server's current date.
 
+## Database migrations
+
+Schema changes are managed with Flask-Migrate (Alembic) under `migrations/`.
+Docker and Render apply pending migrations automatically before starting
+Gunicorn, and `python src/run.py --dev` runs them on startup.
+
+```bash
+PYTHONPATH=src APP_ENV=development flask --app run db-upgrade      # apply migrations
+PYTHONPATH=src APP_ENV=development flask --app run db current      # show current revision
+PYTHONPATH=src APP_ENV=development flask --app run db migrate -m "Describe change"
+```
+
+`db-upgrade` also safely adopts an existing database whose tables were created
+before migrations were introduced, stamping the baseline revision without
+dropping data.
+
 ## Checks before a pull request
 
 ```bash
