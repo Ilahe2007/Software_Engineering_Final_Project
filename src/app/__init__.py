@@ -66,6 +66,7 @@ def _register_blueprints(app):
     from .availability.sources import register_busy_source
     from .bookings import bp as bookings_bp
     from .bookings.busy_source import BookingBusySource
+    from .imports.routes import bp as imports_bp
     from .main import bp as main_bp
     from .operations.routes import bp as operations_bp
     from .rooms import bp as rooms_bp
@@ -77,6 +78,7 @@ def _register_blueprints(app):
     app.register_blueprint(availability_bp, url_prefix="/api/v1")
     app.register_blueprint(auth_bp, url_prefix="/api/v1/auth")
     app.register_blueprint(bookings_bp, url_prefix="/api/v1")
+    app.register_blueprint(imports_bp, url_prefix="/api/v1/admin")
     app.register_blueprint(schedule_bp, url_prefix="/api/v1/admin/schedule")
     app.register_blueprint(operations_bp, url_prefix="/api/v1")
     register_busy_source(app, PublishedActivityBusySource())

@@ -27,6 +27,7 @@ class ImportedActivity:
     instructor: str | None = None
     required_room_type: str | None = None
     required_equipment: tuple[str, ...] = ()
+    row_number: int = 0
 
     def to_repository_fields(self):
         return {
@@ -215,4 +216,5 @@ def normalize_activity_record(raw, *, source, row_number):
         instructor=instructor,
         required_room_type=room_type,
         required_equipment=equipment,
+        row_number=row_number,
     ), None
