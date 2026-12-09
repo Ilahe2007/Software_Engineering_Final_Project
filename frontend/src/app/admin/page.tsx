@@ -5,6 +5,7 @@ import { requireToken } from "../../lib/flask-auth";
 import { authPageHref } from "../../lib/return-path";
 import { campusTime, roomRequest, type Query } from "../../lib/rooms";
 import { UtilizationTable, type RoomUsage } from "./utilization-table";
+import { AdminNavigation } from "./admin-navigation";
 
 export const metadata = { title: "Admin overview" };
 
@@ -82,6 +83,7 @@ export default async function AdminPage({
     <>
       <AccountNavigation current="/admin" isAdmin={!!stats} />
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-5 sm:py-10">
+        {stats && <AdminNavigation current="/admin" />}
         <div className="mb-5 flex flex-wrap items-end justify-between gap-4 sm:mb-6">
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
             Admin overview

@@ -1,0 +1,166 @@
+"use client";
+
+import Link from "next/link";
+import { useState, useTransition, type FormEvent } from "react";
+
+// Matches ImportRowError.to_dict() in the university data adapters.
+type RowError = {
+  row: number;
+  external_id: string | null;
+  errors: Record<string, string>;
+};
+
+type ImportResult = {
+  counts: Record<string, number>;
+  errors: RowError[];
+};
+
+function ImportResults({ result }: { result: ImportResult }) {
+  return (
+    <section aria-live="polite" className="mt-6 border-t border-ink/10 pt-5">
+      <h2 className="text-xl font-semibold">Import results</h2>
+      <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-3">
+        {Object.entries(result.counts).map(([label, count]) => (
+          <div key={label}>
+            <dt className="text-sm text-ink-secondary">
+              {label.replaceAll("_", " ")}
+            </dt>
+            <dd className="font-mono text-xl tabular-nums">{count}</dd>
+          </div>
+        ))}
+      </dl>
+      {result.errors.length > 0 && (
+        <ul className="mt-4 divide-y divide-ink/10">
+          {result.errors.map(({ row, external_id, errors }) => (
+            <li key={row} className="wrap-anywhere py-3">
+              <strong className="font-mono font-medium">
+                Row {row}
+                {external_id && " · " + external_id}
+              </strong>
+              {Object.entries(errors).map(([field, message]) => (
+                <p key={field} className="text-red-800">
+                  {field.replaceAll("_", " ")} {message}
+                </p>
+              ))}
+            </li>
+          ))}
+        </ul>
+      )}
+      <Link
+        className="mt-5 inline-block text-campus-700 underline"
+        href="/admin/schedule"
+      >
+        Open Schedule
+      </Link>
+    </section>
+  );
+}
+
+// Supply the server action once the sync endpoint's upload contract is available.
+export function ImportPanel({
+  importAction,
+}: {
+  importAction?: (file: File) => Promise<ImportResult>;
+}) {
+  const [file, setFile] = useState<File>();
+  const [result, setResult] = useState<ImportResult>();
+  const [error, setError] = useState("");
+  const [pending, startTransition] = useTransition();
+
+  function chooseFile(selected?: File) {
+    setResult(undefined);
+    setFile(selected);
+    setError("");
+    if (selected && !/\.(csv|json)$/i.test(selected.name)) {
+      setError("Choose a CSV or JSON file.");
+    } else if (selected?.size === 0) {
+      setError("This file is empty. Choose a file with activities.");
+    }
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!file || !importAction || pending || error) return;
+    startTransition(async () => {
+      try {
+        setResult(await importAction(file));
+      } catch {
+        setError(
+          "Could not confirm the import. Check the schedule before trying again.",
+        );
+      }
+    });
+  }
+
+  return (
+    <div className="max-w-2xl rounded-xl border border-ink/10 bg-white p-4 sm:p-6">
+      <form onSubmit={submit}>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 className="text-xl font-semibold">Activity file</h2>
+          <a
+            href="/sample-activities.csv"
+            download
+            className="text-sm text-campus-700 underline underline-offset-4"
+          >
+            Download sample CSV
+          </a>
+        </div>
+        <p id="file-formats" className="mt-2 text-sm text-ink-secondary">
+          Use a CSV or JSON file with times in Baku local time.
+        </p>
+        <label className="relative my-5 flex cursor-pointer flex-col items-start gap-3 rounded-lg border border-ink/15 bg-campus-50 p-4 transition-colors hover:border-campus-700 focus-within:outline-2 focus-within:outline-campus-700 sm:flex-row sm:items-center">
+          <span className="shrink-0 rounded-lg border border-campus-700 bg-white px-4 py-2.5 text-sm font-medium text-campus-700">
+            {file ? "Change file" : "Choose file"}
+          </span>
+          <span
+            className={`min-w-0 wrap-anywhere text-sm ${file ? "font-mono" : "text-ink-secondary"}`}
+            aria-live="polite"
+          >
+            {file?.name ?? "No file selected"}
+          </span>
+          <input
+            className="sr-only"
+            type="file"
+            accept=".csv,.json"
+            aria-label="Activity file"
+            aria-describedby={
+              error ? "file-formats file-error" : "file-formats"
+            }
+            aria-invalid={!!error}
+            onChange={(event) => chooseFile(event.target.files?.[0])}
+            disabled={pending}
+            required
+          />
+        </label>
+        {error && (
+          <p
+            id="file-error"
+            role="alert"
+            className="mb-4 border-l-2 border-red-800 bg-red-50 p-3 text-sm text-red-900"
+          >
+            {error}
+          </p>
+        )}
+        <div className="flex flex-col items-start gap-3 border-t border-ink/10 pt-4 sm:flex-row sm:items-center sm:justify-between">
+          {!importAction && (
+            <p
+              id="import-status"
+              className="max-w-sm text-sm text-ink-secondary"
+            >
+              Import is unavailable until the academic sync service is
+              connected.
+            </p>
+          )}
+          <button
+            className="room-button w-full shrink-0 disabled:cursor-not-allowed disabled:bg-raised disabled:text-ink-secondary disabled:opacity-100 sm:w-auto"
+            aria-describedby={!importAction ? "import-status" : undefined}
+            disabled={!importAction || !file || !!error || pending || !!result}
+          >
+            {pending ? "Importing…" : "Import activities"}
+          </button>
+        </div>
+      </form>
+      {result && <ImportResults result={result} />}
+    </div>
+  );
+}
