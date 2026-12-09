@@ -1,0 +1,44 @@
+import { redirect } from "next/navigation";
+import type { ReactNode } from "react";
+import { AccountNavigation } from "../../components/account-navigation";
+import { flaskAuthRequest, requireToken } from "../../lib/flask-auth";
+import { authPageHref } from "../../lib/return-path";
+import { AdminNavigation } from "./admin-navigation";
+
+export async function AdminSection({
+  path,
+  title,
+  children,
+}: {
+  path: string;
+  title: string;
+  children: ReactNode;
+}) {
+  const token = await requireToken(path);
+  const response = await flaskAuthRequest("me", {
+    headers: { Authorization: "Bearer " + token },
+  }).catch(() => null);
+  if (response?.status === 401) redirect(authPageHref("/login", path));
+  const account = response?.ok ? await response.json() : null;
+  const isAdmin = account?.role === "admin";
+  return (
+    <>
+      <AccountNavigation current="/admin" isAdmin={isAdmin} />
+      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-5 sm:py-10">
+        {isAdmin && <AdminNavigation current={path} />}
+        <h1 className="mb-6 text-3xl font-semibold tracking-tight sm:text-4xl">
+          {title}
+        </h1>
+        {isAdmin ? (
+          children
+        ) : (
+          <p role="alert">
+            {account
+              ? "Only administrators can access this page."
+              : "Could not verify your account. Reload to try again."}
+          </p>
+        )}
+      </main>
+    </>
+  );
+}

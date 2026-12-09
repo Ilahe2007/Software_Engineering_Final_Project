@@ -15,7 +15,10 @@ export default async function Profile() {
   const account = response?.ok ? await response.json() : null;
   return (
     <>
-      <AccountNavigation current="/profile" />
+      <AccountNavigation
+        current="/profile"
+        isAdmin={account?.role === "admin"}
+      />
       <main className="mx-auto max-w-xl px-5 py-8 sm:py-12">
         <h1 className="mb-6 text-4xl font-semibold tracking-tight">
           My account

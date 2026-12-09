@@ -10,9 +10,12 @@ const destinations = [
 
 export function AccountNavigation({
   current,
+  isAdmin = false,
 }: {
-  current: "/notifications" | "/profile";
+  current: "/notifications" | "/profile" | "/admin";
+  isAdmin?: boolean;
 }) {
+  const links = isAdmin ? [...destinations, ["/admin", "Admin"]] : destinations;
   return (
     <header className="border-b border-ink/15 bg-campus-50">
       <nav
@@ -24,7 +27,7 @@ export function AccountNavigation({
           UniSpace
         </Link>
         <div className="flex flex-wrap gap-x-4 sm:gap-x-6">
-          {destinations.map(([href, label]) => (
+          {links.map(([href, label]) => (
             <Link
               key={href}
               href={href}
