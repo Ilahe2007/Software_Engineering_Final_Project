@@ -4,6 +4,8 @@ const sections = [
   { href: "/admin", label: "Overview" },
   { href: "/admin/rooms", label: "Room catalog" },
   { href: "/admin/import", label: "Academic import" },
+  { href: "/admin/schedule", label: "Schedule" },
+  { href: "/admin/audit-log", label: "Audit log" },
 ];
 
 export function AdminNavigation({ current }: { current: string }) {
