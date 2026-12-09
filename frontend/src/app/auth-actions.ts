@@ -1,8 +1,7 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { flaskAuthRequest, sessionCookieName } from "../lib/flask-auth";
+import { flaskAuthRequest, saveSession } from "../lib/flask-auth";
 import { authPageHref, safeReturnPath } from "../lib/return-path";
 
 const authFields = ["full_name", "email", "password"] as const;
@@ -74,24 +73,7 @@ export async function signIn(
   if (!response.ok)
     return formError(data, "Sign in failed. Check your details and try again.");
 
-  const { access_token: token, expires_in: maxAge } = data;
-  if (
-    typeof token !== "string" ||
-    !token ||
-    typeof maxAge !== "number" ||
-    !Number.isSafeInteger(maxAge) ||
-    maxAge < 1
-  ) {
-    return unavailable;
-  }
-
-  (await cookies()).set(sessionCookieName, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge,
-  });
+  if (!(await saveSession(data))) return unavailable;
   redirect(safeReturnPath(form.get("next")) ?? "/");
 }
 
