@@ -156,6 +156,26 @@ PYTHONPATH=src APP_ENV=development flask --app run db migrate -m "Describe chang
 before migrations were introduced, stamping the baseline revision without
 dropping data.
 
+## Importing data and seeding sample data
+
+Administrators can import or update academic activities (lectures, tutorials,
+exams, and meetings) from CSV or JSON files via `POST /api/v1/admin/sync`:
+
+- Upload a `.csv` or `.json` file as `multipart/form-data` (field `file`, optional `format`).
+- Or send a JSON body (`{"activities": [...]}` or a JSON array) or raw `text/csv`.
+- Re-syncing is idempotent on `external_id`: existing activities are updated rather than duplicated, and invalid rows are reported in `errors` without dropping valid rows.
+
+Realistic synthetic UFAZ datasets live in `data/sample_activities.csv` and
+`data/sample_activities.json` (L0-L3 cohorts across Computer Science, Chemical
+Engineering, Geophysical Engineering, Petroleum Engineering, and Chemistry).
+Populate room types, equipment, rooms, and sample activities in one idempotent command:
+
+```bash
+PYTHONPATH=src APP_ENV=development flask --app run seed-data
+PYTHONPATH=src APP_ENV=development flask --app run seed-data --source csv
+PYTHONPATH=src APP_ENV=development flask --app run seed-data --file data/sample_activities.json
+```
+
 ## Checks before a pull request
 
 ```bash
