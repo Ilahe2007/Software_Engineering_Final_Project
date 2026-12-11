@@ -1,9 +1,13 @@
 """Database migration helpers and CLI commands (Alembic / Flask-Migrate)."""
+from pathlib import Path
+
 import click
 import flask_migrate
 import sqlalchemy as sa
 
+from .errors import ValidationError
 from .extensions import db
+from .seed import seed_sample_data
 
 INITIAL_REVISION = "0001_initial_schema"
 
@@ -44,3 +48,33 @@ def register_db_commands(app):
         """Apply Alembic migrations, safely adopting legacy pre-migration databases."""
         outcome = upgrade_database()
         click.echo(f"Database schema ready ({outcome}).")
+
+    @app.cli.command("seed-data")
+    @click.option(
+        "--source",
+        type=click.Choice(["both", "csv", "json"], case_sensitive=False),
+        default="both",
+        show_default=True,
+        help="Built-in sample dataset to import.",
+    )
+    @click.option(
+        "--file",
+        "file_path",
+        type=click.Path(exists=True, dir_okay=False, path_type=Path),
+        default=None,
+        help="Optional custom CSV or JSON file instead of the built-in samples.",
+    )
+    def seed_data_command(source, file_path):
+        """Seed sample rooms, equipment, room types, and academic activities."""
+        try:
+            summary = seed_sample_data(source=source.lower(), file_path=file_path)
+        except ValidationError as err:
+            detail = "; ".join(f"{field}: {msg}" for field, msg in err.errors.items())
+            raise click.ClickException(detail) from err
+
+        click.echo(
+            f"Seeded catalog (room_types=+{summary.room_types_created}, "
+            f"equipment=+{summary.equipment_created}, rooms=+{summary.rooms_created}) "
+            f"and activities (created={summary.activities_created}, "
+            f"updated={summary.activities_updated}, failed={summary.activities_failed})."
+        )

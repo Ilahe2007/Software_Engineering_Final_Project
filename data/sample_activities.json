@@ -1,0 +1,76 @@
+{
+  "activities": [
+    {
+      "external_id": "UFAZ-L0-PHYS-E1",
+      "title": "L0 General Physics Midterm Exam",
+      "kind": "exam",
+      "course_code": "L0-PHYS102",
+      "instructor": "Prof. Antoine Bernard",
+      "expected_attendance": 190,
+      "start_time": "2027-02-18T14:00",
+      "end_time": "2027-02-18T16:00",
+      "required_room_type": "lecture_hall",
+      "required_equipment": ["projector", "microphone"]
+    },
+    {
+      "external_id": "UFAZ-L3-CS-E1",
+      "title": "L3 Software Engineering Exam",
+      "kind": "exam",
+      "course_code": "UE606",
+      "instructor": "Prof. Igor Peretta",
+      "expected_attendance": 60,
+      "start_time": "2027-02-19T09:00",
+      "end_time": "2027-02-19T11:00",
+      "required_room_type": "lecture_hall",
+      "required_equipment": ["projector"]
+    },
+    {
+      "external_id": "UFAZ-L2-CE-E1",
+      "title": "L2 Chemical Thermodynamics Exam",
+      "kind": "exam",
+      "course_code": "CE-201",
+      "instructor": "Prof. Stefan Weber",
+      "expected_attendance": 40,
+      "start_time": "2027-02-19T09:00",
+      "end_time": "2027-02-19T11:00",
+      "required_room_type": "lecture_hall",
+      "required_equipment": ["whiteboard"]
+    },
+    {
+      "external_id": "UFAZ-L2-GE-E1",
+      "title": "L2 Applied Geophysics Exam",
+      "kind": "exam",
+      "course_code": "GE-204",
+      "instructor": "Dr. Sophie Laurent",
+      "expected_attendance": 30,
+      "start_time": "2027-02-19T11:30",
+      "end_time": "2027-02-19T13:30",
+      "required_room_type": "classroom",
+      "required_equipment": ["whiteboard"]
+    },
+    {
+      "external_id": "UFAZ-L3-CH-E1",
+      "title": "L3 Physical Chemistry Lab Exam",
+      "kind": "exam",
+      "course_code": "CH-302",
+      "instructor": "Dr. Elvin Hasanov",
+      "expected_attendance": 30,
+      "start_time": "2027-02-19T14:00",
+      "end_time": "2027-02-19T16:00",
+      "required_room_type": "lab",
+      "required_equipment": ["lab_benches"]
+    },
+    {
+      "external_id": "UFAZ-FAC-MTG-01",
+      "title": "Academic Curriculum Committee Meeting",
+      "kind": "meeting",
+      "course_code": "UFAZ-ADMIN",
+      "instructor": "Dr. Marie Delacroix",
+      "expected_attendance": 15,
+      "start_time": "2027-02-19T16:30",
+      "end_time": "2027-02-19T18:00",
+      "required_room_type": "meeting_room",
+      "required_equipment": ["projector", "whiteboard"]
+    }
+  ]
+}
