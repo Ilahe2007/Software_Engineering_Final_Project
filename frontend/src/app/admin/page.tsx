@@ -1,5 +1,6 @@
 import { FieldError, PageError } from "../../components/feedback";
 import { fieldProps } from "../../lib/feedback";
+import { Counter } from "../../components/motion";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AccountNavigation } from "../../components/account-navigation";
@@ -26,11 +27,15 @@ function Overview({ stats }: { stats: Stats }) {
       <dl className="grid grid-cols-2 gap-y-4 rounded-xl border border-ink/10 bg-campus-50 p-4 sm:grid-cols-3 sm:p-6 [&_dt]:text-sm [&_dt]:text-ink-secondary [&_dd]:mt-1 [&_dd]:font-mono [&_dd]:text-2xl [&_dd]:font-medium [&_dd]:tabular-nums sm:[&_dd]:text-3xl">
         <div className="flex flex-col">
           <dt className="grow">Active rooms</dt>
-          <dd>{stats.count}</dd>
+          <dd>
+            <Counter value={stats.count} />
+          </dd>
         </div>
         <div className="flex flex-col border-l border-ink/15 pl-4 sm:pl-6">
           <dt className="grow">Rooms used</dt>
-          <dd>{busyCount}</dd>
+          <dd>
+            <Counter value={busyCount} />
+          </dd>
         </div>
         <div className="col-span-full flex flex-wrap items-baseline justify-between gap-x-2 border-t border-ink/15 pt-3 sm:col-span-1 sm:block sm:border-t-0 sm:border-l sm:pt-0 sm:pl-6">
           <dt>Hours · Baku time</dt>

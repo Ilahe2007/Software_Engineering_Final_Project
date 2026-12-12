@@ -22,7 +22,6 @@ async function CatalogData({ category }: { category: Category }) {
   const [result, types, equipment] = data;
   return (
     <CatalogView
-      key={category}
       category={category}
       catalog={{ rooms: result.rooms, "room-types": types, equipment }}
     />

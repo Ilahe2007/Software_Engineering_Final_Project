@@ -2,6 +2,7 @@
 
 import { useToast, FieldError } from "../../../components/feedback";
 import { fieldProps } from "../../../lib/feedback";
+import { Counter } from "../../../components/motion";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { generateSchedule, publishSchedule } from "./actions";
@@ -51,7 +52,9 @@ function ReviewTable({
         </div>
         <div>
           <dt>Assignments</dt>
-          <dd>{draft.assignments.length}</dd>
+          <dd>
+            <Counter value={draft.assignments.length} />
+          </dd>
         </div>
         <div
           className={
@@ -59,7 +62,9 @@ function ReviewTable({
           }
         >
           <dt>Conflicts</dt>
-          <dd>{draft.conflicts.length}</dd>
+          <dd>
+            <Counter value={draft.conflicts.length} />
+          </dd>
         </div>
       </dl>
       {draft.conflicts.length > 0 && (
@@ -208,6 +213,11 @@ export function ScheduleWorkflow() {
   const [invalid, setInvalid] = useState(false);
   const [review, setReview] = useState<Review>();
   const [stage, setStage] = useState<Stage>("Generate");
+  const [backward, setBackward] = useState(false);
+  function moveTo(next: Stage) {
+    setBackward(stages.indexOf(next) < stages.indexOf(stage));
+    setStage(next);
+  }
   const [published, setPublished] = useState(false);
   const [stale, setStale] = useState(false);
   const [error, setError] = useState("");
@@ -259,7 +269,7 @@ export function ScheduleWorkflow() {
       else notify("success", "Schedule draft generated");
       setStale(false);
       setPublished(false);
-      setStage("Review");
+      moveTo("Review");
     });
   }
 
@@ -275,7 +285,7 @@ export function ScheduleWorkflow() {
           notify("warning", result.error);
         } else notify("error", result.error);
         setStale(result.stale);
-        setStage("Review");
+        moveTo("Review");
         return;
       }
       setPublished(true);
@@ -318,90 +328,101 @@ export function ScheduleWorkflow() {
           {error}
         </p>
       )}
-      {!review ? (
-        <section className="rounded-xl border border-ink/10 bg-white p-6">
-          <h2 className="text-xl font-semibold">Generate a draft</h2>
-          <p className="my-4 text-ink-secondary">
-            Find suitable rooms for all draft activities, then review the
-            assignments before publishing.
-          </p>
-          <button className="room-button" disabled={pending} onClick={generate}>
-            {pending ? "Generating…" : "Generate"}
-          </button>
-        </section>
-      ) : stage === "Review" ? (
-        <>
-          <ReviewTable
-            {...review}
-            recipients={recipients}
-            disabled={pending}
-            invalid={invalid}
-            update={(id, value) => {
-              setInvalid(false);
-              setRecipients((previous) => ({ ...previous, [id]: value }));
-            }}
-          />
-          <div className="mt-5 flex flex-wrap items-center gap-5">
+      <div key={stage} className="schedule-stage" data-backward={backward}>
+        {!review ? (
+          <section className="rounded-xl border border-ink/10 bg-white p-6">
+            <h2 className="text-xl font-semibold">Generate a draft</h2>
+            <p className="my-4 text-ink-secondary">
+              Find suitable rooms for all draft activities, then review the
+              assignments before publishing.
+            </p>
             <button
-              className="py-3 text-campus-700 underline underline-offset-4 hover:text-campus-600 disabled:opacity-60"
+              className="room-button"
               disabled={pending}
               onClick={generate}
             >
-              {pending ? "Generating…" : "Generate again"}
+              {pending ? "Generating…" : "Generate"}
             </button>
-            <button
-              className="room-button"
-              disabled={!ready || pending}
-              onClick={() => setStage("Publish")}
-            >
-              Publish
-            </button>
-          </div>
-        </>
-      ) : (
-        <section className="rounded-xl border border-ink/10 bg-white p-6">
-          <h2 className="text-xl font-semibold" role="status">
-            {published ? "Schedule published" : "Confirm publication"}
-          </h2>
-          <p className="my-4">
-            Schedule{" "}
-            <span className="font-mono font-medium">
-              #{review.draft.schedule_id}
-            </span>{" "}
-            ·{" "}
-            <span className="font-mono">{review.draft.assignments.length}</span>{" "}
-            {review.draft.assignments.length === 1
-              ? "assignment"
-              : "assignments"}
-          </p>
-          {!published && (
-            <p className="mb-5 text-sm text-ink-secondary wrap-anywhere">
-              {recipientIds.length
-                ? "Notify accounts " +
-                  recipientIds.map((id) => "#" + id).join(", ")
-                : "No recipients selected. No notifications will be sent."}
-            </p>
-          )}
-          {published ? (
-            <Link className="text-campus-700 underline" href="/admin/audit-log">
-              View audit log
-            </Link>
-          ) : (
-            <div className="flex flex-wrap items-center gap-5">
+          </section>
+        ) : stage === "Review" ? (
+          <>
+            <ReviewTable
+              {...review}
+              recipients={recipients}
+              disabled={pending}
+              invalid={invalid}
+              update={(id, value) => {
+                setInvalid(false);
+                setRecipients((previous) => ({ ...previous, [id]: value }));
+              }}
+            />
+            <div className="mt-5 flex flex-wrap items-center gap-5">
+              <button
+                className="py-3 text-campus-700 underline underline-offset-4 hover:text-campus-600 disabled:opacity-60"
+                disabled={pending}
+                onClick={generate}
+              >
+                {pending ? "Generating…" : "Generate again"}
+              </button>
               <button
                 className="room-button"
-                disabled={pending || !ready}
-                onClick={publish}
+                disabled={!ready || pending}
+                onClick={() => moveTo("Publish")}
               >
-                {pending ? "Publishing…" : "Confirm publish"}
-              </button>
-              <button disabled={pending} onClick={() => setStage("Review")}>
-                Back to review
+                Publish
               </button>
             </div>
-          )}
-        </section>
-      )}
+          </>
+        ) : (
+          <section className="rounded-xl border border-ink/10 bg-white p-6">
+            <h2 className="text-xl font-semibold" role="status">
+              {published ? "Schedule published" : "Confirm publication"}
+            </h2>
+            <p className="my-4">
+              Schedule{" "}
+              <span className="font-mono font-medium">
+                #{review.draft.schedule_id}
+              </span>{" "}
+              ·{" "}
+              <span className="font-mono">
+                {review.draft.assignments.length}
+              </span>{" "}
+              {review.draft.assignments.length === 1
+                ? "assignment"
+                : "assignments"}
+            </p>
+            {!published && (
+              <p className="mb-5 text-sm text-ink-secondary wrap-anywhere">
+                {recipientIds.length
+                  ? "Notify accounts " +
+                    recipientIds.map((id) => "#" + id).join(", ")
+                  : "No recipients selected. No notifications will be sent."}
+              </p>
+            )}
+            {published ? (
+              <Link
+                className="text-campus-700 underline"
+                href="/admin/audit-log"
+              >
+                View audit log
+              </Link>
+            ) : (
+              <div className="flex flex-wrap items-center gap-5">
+                <button
+                  className="room-button"
+                  disabled={pending || !ready}
+                  onClick={publish}
+                >
+                  {pending ? "Publishing…" : "Confirm publish"}
+                </button>
+                <button disabled={pending} onClick={() => moveTo("Review")}>
+                  Back to review
+                </button>
+              </div>
+            )}
+          </section>
+        )}
+      </div>
     </div>
   );
 }

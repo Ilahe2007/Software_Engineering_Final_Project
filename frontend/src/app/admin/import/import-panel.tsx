@@ -1,5 +1,6 @@
 "use client";
 
+import { Counter } from "../../../components/motion";
 import Link from "next/link";
 import { useState, useTransition, type FormEvent } from "react";
 
@@ -16,7 +17,9 @@ function ImportResults({ result }: { result: ImportResult }) {
             <dt className="text-sm text-ink-secondary">
               {label.replaceAll("_", " ")}
             </dt>
-            <dd className="font-mono text-xl tabular-nums">{count}</dd>
+            <dd className="font-mono text-xl tabular-nums">
+              <Counter value={count} />
+            </dd>
           </div>
         ))}
       </dl>
@@ -49,12 +52,15 @@ function ImportResults({ result }: { result: ImportResult }) {
 
 export function ImportPanel() {
   const notify = useToast();
+  const [dragging, setDragging] = useState(false);
+  const [removed, setRemoved] = useState<File>();
   const [file, setFile] = useState<File>();
   const [result, setResult] = useState<ImportResult>();
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
 
   function chooseFile(selected?: File) {
+    setRemoved(undefined);
     setResult(undefined);
     setFile(selected);
     setError("");
@@ -108,7 +114,29 @@ export function ImportPanel() {
         <p id="file-formats" className="mt-2 text-sm text-ink-secondary">
           Upload a UTF-8 CSV or JSON file up to 5 MB. Use Baku local time.
         </p>
-        <label className="relative my-5 flex cursor-pointer flex-col items-start gap-3 rounded-lg border border-ink/15 bg-campus-50 p-4 transition-colors hover:border-campus-700 focus-within:outline-2 focus-within:outline-campus-700 sm:flex-row sm:items-center">
+        <label
+          data-dragging={dragging}
+          onDragOver={(event) => {
+            event.preventDefault();
+            if (pending || !event.dataTransfer.types.includes("Files")) return;
+            event.dataTransfer.dropEffect = "copy";
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(event) => {
+            event.preventDefault();
+            setDragging(false);
+            if (pending) return;
+            const files = event.dataTransfer.files;
+            if (files.length !== 1) {
+              chooseFile();
+              setError("Drop one CSV or JSON file at a time.");
+              return;
+            }
+            chooseFile(files[0]);
+          }}
+          className="file-drop relative my-5 flex cursor-pointer flex-col items-start gap-3 rounded-lg border border-ink/15 bg-campus-50 p-4 transition-colors hover:border-campus-700 focus-within:outline-2 focus-within:outline-campus-700 sm:flex-row sm:items-center"
+        >
           <span className="shrink-0 rounded-lg border border-campus-700 bg-white px-4 py-2.5 text-sm font-medium text-campus-700">
             {file ? "Change file" : "Choose file"}
           </span>
@@ -116,7 +144,9 @@ export function ImportPanel() {
             className={`min-w-0 wrap-anywhere text-sm ${file ? "font-mono" : "text-ink-secondary"}`}
             aria-live="polite"
           >
-            {file?.name ?? "No file selected"}
+            {dragging
+              ? "Drop to select"
+              : (file?.name ?? "Or drop a file here")}
           </span>
           <input
             className="sr-only"
@@ -134,6 +164,26 @@ export function ImportPanel() {
             disabled={pending}
           />
         </label>
+        {(file || removed) && !result && (
+          <button
+            type="button"
+            disabled={pending}
+            className="mb-3 text-sm text-campus-700 underline underline-offset-4"
+            onClick={() => {
+              if (file) {
+                chooseFile();
+                setRemoved(file);
+              } else chooseFile(removed);
+            }}
+          >
+            <span
+              className="reveal-panel inline-block"
+              key={file ? "remove" : "undo"}
+            >
+              {file ? "Remove file" : "Undo removal"}
+            </span>
+          </button>
+        )}
         {error && (
           <p
             id="file-error"

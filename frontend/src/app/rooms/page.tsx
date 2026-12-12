@@ -1,5 +1,6 @@
 import { failure, fieldProps } from "../../lib/feedback";
 import { FieldError, PageError } from "../../components/feedback";
+import { FindRoomsButton, RoomResults } from "../../components/motion";
 import Link from "next/link";
 import {
   roomFilters,
@@ -135,7 +136,7 @@ export default async function RoomFinder({
           ))}
         </datalist>
         <div className="flex items-center gap-5 border-t border-ink/10 pt-4">
-          <button className="room-button">Find rooms</button>
+          <FindRoomsButton />
           <Link
             className="py-2 text-sm underline underline-offset-4"
             href="/rooms"
@@ -164,7 +165,7 @@ export default async function RoomFinder({
               <span>Equipment</span>
             </div>
           )}
-          <ul className="grid gap-3 sm:gap-0">
+          <RoomResults>
             {rooms.map((room) => (
               <li
                 key={room.id}
@@ -191,7 +192,7 @@ export default async function RoomFinder({
                 </Link>
               </li>
             ))}
-          </ul>
+          </RoomResults>
         </>
       )}
     </>

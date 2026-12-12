@@ -113,7 +113,7 @@ function ConfirmDeletion({ close }: { close: () => void }) {
       method="post"
       noValidate
       onSubmit={submit}
-      className="grid gap-4 rounded-xl border border-red-200 bg-white p-6"
+      className="reveal-panel grid gap-4 rounded-xl border border-red-200 bg-white p-6"
     >
       <h2 className="text-xl font-semibold">Delete account?</h2>
       <p>

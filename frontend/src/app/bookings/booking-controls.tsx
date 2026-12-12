@@ -56,7 +56,7 @@ function EditBooking({
     <form
       onSubmit={submit}
       noValidate
-      className="mt-2 grid gap-4 rounded-lg bg-campus-50 p-4"
+      className="reveal-panel mt-2 grid gap-4 rounded-lg bg-campus-50 p-4"
     >
       <p className="font-medium wrap-anywhere">
         {cancel

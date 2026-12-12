@@ -2,7 +2,7 @@
 
 import { useToast } from "../../../components/feedback";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useLayoutEffect, useRef } from "react";
 import {
   itemLabel,
   tabs,
@@ -48,6 +48,20 @@ export function CatalogView({
 }) {
   const [selection, setSelection] = useState<Selection | null>(null);
   const notify = useToast();
+  const tabsRef = useRef<HTMLElement>(null);
+
+  useLayoutEffect(() => {
+    const nav = tabsRef.current!;
+    const active = nav.querySelector<HTMLElement>('[aria-current="page"]')!;
+    function align() {
+      nav.style.setProperty("--tab-x", active.offsetLeft + "px");
+      nav.style.setProperty("--tab-width", active.offsetWidth + "px");
+    }
+    align();
+    const observer = new ResizeObserver(align);
+    for (const link of nav.children) observer.observe(link);
+    return () => observer.disconnect();
+  }, [category]);
   const items = catalog[category];
   const rooms = category === "rooms";
   const needsType = rooms && !catalog["room-types"].length;
@@ -64,15 +78,16 @@ export function CatalogView({
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
         <nav
+          ref={tabsRef}
           aria-label="Catalog categories"
-          className="flex w-full justify-between gap-1 rounded-xl bg-campus-100 p-1 sm:w-auto"
+          className="catalog-tabs relative isolate flex w-full justify-between gap-1 rounded-xl bg-campus-100 p-1 sm:w-auto"
         >
           {Object.entries(tabs).map(([key, tab]) => (
             <Link
               key={key}
               href={"/admin/rooms?tab=" + key}
               aria-current={key === category ? "page" : undefined}
-              className="grow rounded-lg px-1 py-2.5 text-center text-sm font-medium transition-colors hover:bg-campus-50 focus-visible:outline-2 focus-visible:outline-campus-700 aria-[current=page]:bg-white aria-[current=page]:text-campus-700 sm:px-4"
+              className="grow rounded-lg px-1 py-2.5 text-center text-sm font-medium transition-colors hover:bg-campus-50 focus-visible:outline-2 focus-visible:outline-campus-700 aria-[current=page]:hover:bg-transparent aria-[current=page]:text-campus-700 sm:px-4"
             >
               {tab.label}
             </Link>
@@ -87,10 +102,10 @@ export function CatalogView({
           </Link>
         ) : (
           <button
-            className="room-button cursor-pointer transition-colors"
+            className="room-button expand-action inline-flex items-center cursor-pointer transition-colors"
             onClick={() => open({ mode: "create" })}
           >
-            Add {tabs[category].singular}
+            <span aria-hidden="true">+</span>Add {tabs[category].singular}
           </button>
         )}
       </div>

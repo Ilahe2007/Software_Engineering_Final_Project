@@ -59,47 +59,59 @@ export function AuditRow({
             onClick={() => setOpen(!open)}
           >
             Details
-            <span className="sr-only"> for {reference} {id}</span>
-            <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4 group-aria-expanded:rotate-180" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <span className="sr-only">
+              {" "}
+              for {reference} {id}
+            </span>
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 16 16"
+              className="size-4 motion-safe:transition-[rotate] group-aria-expanded:rotate-180"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+            >
               <path d="m4 6 4 4 4-4" />
             </svg>
           </button>
         </td>
       </tr>
-      {open && (
-        <tr className="block bg-campus-50 md:table-row">
-          <td colSpan={5} className="block px-4 pb-4 md:table-cell">
-            <dl className="flex flex-wrap gap-x-8 gap-y-3 border-t border-ink/10 pt-3 text-xs [&_dt]:text-ink-secondary [&_dd]:mt-1 [&_dd]:font-mono">
-              <div>
-                <dt>Event name</dt>
-                <dd>{record.event_type}</dd>
-              </div>
-              <div className="min-w-0">
-                <dt>Event ID</dt>
-                <dd className="wrap-anywhere">{record.event_id}</dd>
-              </div>
-              {booking && (
-                <>
-                  <div>
-                    <dt>User ID</dt>
-                    <dd>#{booking.user_id}</dd>
-                  </div>
-                  <div>
-                    <dt>Room ID</dt>
-                    <dd>#{booking.room_id}</dd>
-                  </div>
-                </>
-              )}
-              {schedule && (
+      <tr aria-hidden={!open} className="block bg-campus-50 md:table-row">
+        <td colSpan={5} className="block px-4 py-0 md:table-cell">
+          <div className="audit-panel" data-open={open}>
+            <div className="min-h-0 overflow-hidden">
+              <dl className="flex flex-wrap gap-x-8 gap-y-3 border-t border-ink/10 pt-3 pb-4 text-xs [&_dt]:text-ink-secondary [&_dd]:mt-1 [&_dd]:font-mono">
                 <div>
-                  <dt>Assignments</dt>
-                  <dd>{schedule.assignment_count}</dd>
+                  <dt>Event name</dt>
+                  <dd>{record.event_type}</dd>
                 </div>
-              )}
-            </dl>
-          </td>
-        </tr>
-      )}
+                <div className="min-w-0">
+                  <dt>Event ID</dt>
+                  <dd className="wrap-anywhere">{record.event_id}</dd>
+                </div>
+                {booking && (
+                  <>
+                    <div>
+                      <dt>User ID</dt>
+                      <dd>#{booking.user_id}</dd>
+                    </div>
+                    <div>
+                      <dt>Room ID</dt>
+                      <dd>#{booking.room_id}</dd>
+                    </div>
+                  </>
+                )}
+                {schedule && (
+                  <div>
+                    <dt>Assignments</dt>
+                    <dd>{schedule.assignment_count}</dd>
+                  </div>
+                )}
+              </dl>
+            </div>
+          </div>
+        </td>
+      </tr>
     </>
   );
 }
