@@ -176,6 +176,17 @@ PYTHONPATH=src APP_ENV=development flask --app run seed-data --source csv
 PYTHONPATH=src APP_ENV=development flask --app run seed-data --file data/sample_activities.json
 ```
 
+Inspect imported activities as an admin via `GET /api/v1/admin/activities`
+(filters: `kind`, `status`, `source`, `course_code`, `room_id`, `unassigned`, `start`, `end`)
+or fetch a single record with `GET /api/v1/admin/activities/<id>`.
+
+### Design patterns (database & import)
+
+| Pattern | Where | Why |
+|---------|-------|-----|
+| **Repository** | `ActivityRepository` in `src/app/repositories/activity_repository.py` | Keeps all activity queries and idempotent upserts out of routes and services |
+| **Adapter** | `UniversityDataProvider`, `CsvActivityAdapter`, `JsonActivityAdapter` in `src/app/imports/` | Converts external CSV and JSON files into the same `ImportedActivity` schema |
+
 ## Checks before a pull request
 
 ```bash
