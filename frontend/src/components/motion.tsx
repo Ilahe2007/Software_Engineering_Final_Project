@@ -6,6 +6,77 @@ function canAnimate() {
   return window.matchMedia("(prefers-reduced-motion: no-preference)").matches;
 }
 
+export function useSlidingIndicator<T extends HTMLElement = HTMLDivElement>(
+  key: string,
+  current: string,
+) {
+  const container = useRef<T>(null);
+  const bar = useRef<HTMLSpanElement>(null);
+
+  useLayoutEffect(() => {
+    const nav = container.current;
+    const indicator = bar.current;
+    if (!nav || !indicator) return;
+    const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!active) {
+      indicator.style.opacity = "0";
+      return;
+    }
+
+    const measure = () => ({
+      x: active.offsetLeft,
+      y: active.offsetTop + active.offsetHeight - 2,
+      w: active.offsetWidth,
+    });
+
+    const next = measure();
+    let prev: { x: number; y: number; w: number } | null = null;
+    try {
+      const raw = sessionStorage.getItem(key);
+      if (raw) prev = JSON.parse(raw);
+    } catch {}
+
+    indicator.style.opacity = "1";
+    if (prev && canAnimate() && (prev.x !== next.x || prev.w !== next.w)) {
+      indicator.style.transition = "none";
+      indicator.style.transform = `translate(${prev.x}px, ${prev.y}px)`;
+      indicator.style.width = `${prev.w}px`;
+      indicator.getBoundingClientRect();
+      indicator.style.transition =
+        "transform 260ms var(--settle, cubic-bezier(0.2, 0.8, 0.2, 1)), width 260ms var(--settle, cubic-bezier(0.2, 0.8, 0.2, 1))";
+    } else {
+      indicator.style.transition = "none";
+    }
+
+    indicator.style.transform = `translate(${next.x}px, ${next.y}px)`;
+    indicator.style.width = `${next.w}px`;
+
+    try {
+      sessionStorage.setItem(key, JSON.stringify(next));
+    } catch {}
+
+    let skipInitial = true;
+    const observer = new ResizeObserver(() => {
+      if (skipInitial) {
+        skipInitial = false;
+        return;
+      }
+      const updated = measure();
+      indicator.style.transition = "none";
+      indicator.style.transform = `translate(${updated.x}px, ${updated.y}px)`;
+      indicator.style.width = `${updated.w}px`;
+      try {
+        sessionStorage.setItem(key, JSON.stringify(updated));
+      } catch {}
+    });
+    observer.observe(nav);
+    for (const child of nav.children) observer.observe(child);
+    return () => observer.disconnect();
+  }, [key, current]);
+
+  return { container, bar };
+}
+
 // Keep the actual value available to assistive technology throughout the tween.
 export function Counter({ value }: { value: number }) {
   const display = useRef<HTMLSpanElement>(null);

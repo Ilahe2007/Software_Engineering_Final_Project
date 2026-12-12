@@ -23,7 +23,7 @@ type Stats = {
 function Overview({ stats }: { stats: Stats }) {
   const busyCount = stats.rooms.filter((room) => room.busy_minutes > 0).length;
   return (
-    <>
+    <div className="flex flex-col gap-6">
       <dl className="grid grid-cols-2 gap-y-4 rounded-xl border border-ink/10 bg-campus-50 p-4 sm:grid-cols-3 sm:p-6 [&_dt]:text-sm [&_dt]:text-ink-secondary [&_dd]:mt-1 [&_dd]:font-mono [&_dd]:text-2xl [&_dd]:font-medium [&_dd]:tabular-nums sm:[&_dd]:text-3xl">
         <div className="flex flex-col">
           <dt className="grow">Active rooms</dt>
@@ -44,23 +44,25 @@ function Overview({ stats }: { stats: Stats }) {
           </dd>
         </div>
       </dl>
-      <div className="mt-8 mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="text-xl font-semibold sm:text-2xl">Room utilization</h2>
-        <time dateTime={stats.date} className="text-sm text-ink-secondary">
-          {new Intl.DateTimeFormat("en-GB", {
-            dateStyle: "long",
-            timeZone: "UTC",
-          }).format(new Date(stats.date))}
-        </time>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 className="text-xl font-semibold sm:text-2xl">Room utilization</h2>
+          <time dateTime={stats.date} className="text-sm text-ink-secondary">
+            {new Intl.DateTimeFormat("en-GB", {
+              dateStyle: "long",
+              timeZone: "UTC",
+            }).format(new Date(stats.date))}
+          </time>
+        </div>
+        {stats.rooms.length ? (
+          <UtilizationTable rooms={stats.rooms} date={stats.date} />
+        ) : (
+          <p className="rounded-xl bg-white p-5">
+            No active rooms for this date.
+          </p>
+        )}
       </div>
-      {stats.rooms.length ? (
-        <UtilizationTable rooms={stats.rooms} date={stats.date} />
-      ) : (
-        <p className="rounded-xl bg-white p-5">
-          No active rooms for this date.
-        </p>
-      )}
-    </>
+    </div>
   );
 }
 
@@ -91,9 +93,9 @@ export default async function AdminPage({
   return (
     <>
       <AccountNavigation current="/admin" isAdmin={!!stats} />
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-5 sm:py-10">
+      <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6 sm:px-5 sm:py-10">
         {stats && <AdminNavigation current="/admin" />}
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-4 sm:mb-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
             Admin overview
           </h1>

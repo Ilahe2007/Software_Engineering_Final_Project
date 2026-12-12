@@ -25,9 +25,9 @@ export async function AdminSection({
   return (
     <>
       <AccountNavigation current="/admin" isAdmin={isAdmin} />
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-5 sm:py-10">
+      <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6 sm:px-5 sm:py-10">
         {isAdmin && <AdminNavigation current={path} />}
-        <h1 className="mb-6 text-3xl font-semibold tracking-tight sm:text-4xl">
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
           {title}
         </h1>
         {isAdmin ? (

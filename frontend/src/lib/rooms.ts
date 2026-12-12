@@ -23,7 +23,9 @@ export function roomFilters(query: Query) {
     "room_type",
     "equipment",
   ]) {
-    const value = query[key];
+    const raw = query[key];
+    const value =
+      key === "equipment" && Array.isArray(raw) ? raw.join(",") : raw;
     if (typeof value === "string" && value.trim())
       filters.set(key, value.trim());
   }

@@ -54,6 +54,7 @@ function ImportResults({ result }: { result: ImportResult }) {
 export function ImportPanel() {
   const notify = useToast();
   const form = useRef<HTMLFormElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [round, setRound] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [removed, setRemoved] = useState<File>();
@@ -119,60 +120,63 @@ export function ImportPanel() {
         <p id="file-formats" className="mt-2 text-sm text-ink-secondary">
           Upload a UTF-8 CSV or JSON file up to 5 MB. Use Baku local time.
         </p>
-        <div className="relative my-5 overflow-hidden rounded-xl border border-ink/10 bg-campus-50">
-          <label
-            data-dragging={dragging}
-            onDragOver={(event) => {
-              event.preventDefault();
-              if (pending || !event.dataTransfer.types.includes("Files"))
-                return;
-              event.dataTransfer.dropEffect = "copy";
-              setDragging(true);
+        <div
+          data-dragging={dragging}
+          onDragOver={(event) => {
+            event.preventDefault();
+            if (pending || !event.dataTransfer.types.includes("Files"))
+              return;
+            event.dataTransfer.dropEffect = "copy";
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(event) => {
+            event.preventDefault();
+            setDragging(false);
+            if (pending) return;
+            const files = event.dataTransfer.files;
+            if (files.length !== 1) {
+              chooseFile();
+              setError("Drop one CSV or JSON file at a time.");
+              return;
+            }
+            chooseFile(files[0]);
+          }}
+          className="file-drop relative my-5 overflow-hidden rounded-xl border border-ink/10 bg-campus-50"
+        >
+          <input
+            ref={fileInput}
+            className="hidden"
+            type="file"
+            accept=".csv,.json"
+            aria-label="Activity file"
+            aria-describedby={
+              error ? "file-formats file-error" : "file-formats"
+            }
+            aria-invalid={!!error}
+            onChange={(event) => {
+              chooseFile(event.target.files?.[0]);
+              event.target.value = "";
             }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={(event) => {
-              event.preventDefault();
-              setDragging(false);
-              if (pending) return;
-              const files = event.dataTransfer.files;
-              if (files.length !== 1) {
-                chooseFile();
-                setError("Drop one CSV or JSON file at a time.");
-                return;
-              }
-              chooseFile(files[0]);
-            }}
-            className="file-drop absolute inset-x-0 top-0 h-full cursor-pointer rounded-xl text-center focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-campus-700"
+            disabled={pending}
+          />
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => fileInput.current?.click()}
+            className="relative z-10 mx-auto flex w-[76%] max-w-80 cursor-pointer flex-col items-center rounded-b-xl border border-t-0 border-dashed border-campus-700/50 bg-white px-4 py-3 text-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-campus-700 disabled:cursor-not-allowed disabled:opacity-60 sm:py-5"
           >
-            <span className="mx-auto flex h-[44%] w-[76%] max-w-80 flex-col items-center rounded-b-xl border border-t-0 border-dashed border-campus-700/50 bg-white pt-2 sm:pt-5">
-              <span className="text-sm font-semibold text-campus-700 underline underline-offset-4 sm:text-base">
-                {dragging
-                  ? "Drop to select"
-                  : file
-                    ? "Change file"
-                    : "Choose file"}
-              </span>
-              <span className="text-xs text-ink-secondary sm:mt-1 sm:text-sm">
-                or drop a CSV or JSON here
-              </span>
+            <span className="text-sm font-semibold text-campus-700 underline underline-offset-4 sm:text-base">
+              {dragging
+                ? "Drop to select"
+                : file
+                  ? "Change file"
+                  : "Choose file"}
             </span>
-            <span className="sr-only">{file?.name}</span>
-            <input
-              className="sr-only"
-              type="file"
-              accept=".csv,.json"
-              aria-label="Activity file"
-              aria-describedby={
-                error ? "file-formats file-error" : "file-formats"
-              }
-              aria-invalid={!!error}
-              onChange={(event) => {
-                chooseFile(event.target.files?.[0]);
-                event.target.value = "";
-              }}
-              disabled={pending}
-            />
-          </label>
+            <span className="text-xs text-ink-secondary sm:mt-1 sm:text-sm">
+              or drop a CSV or JSON here
+            </span>
+          </button>
           <ImportCourt
             key={round}
             file={ready}
@@ -248,9 +252,10 @@ export function ImportPanel() {
         )}
         <div className="flex flex-col items-start gap-3 border-t border-ink/10 pt-4 sm:flex-row sm:items-center sm:justify-between">
           <button
-            className="room-button w-full shrink-0 disabled:cursor-not-allowed disabled:bg-raised disabled:text-ink-secondary disabled:opacity-100 sm:w-auto"
+            className="room-button expand-action inline-flex w-full shrink-0 items-center justify-center disabled:cursor-not-allowed disabled:bg-raised disabled:text-ink-secondary disabled:opacity-100 sm:w-auto"
             disabled={!file || !!error || pending || !!result}
           >
+            {!pending && <span aria-hidden="true">+</span>}
             {pending ? "Importing…" : "Import activities"}
           </button>
         </div>

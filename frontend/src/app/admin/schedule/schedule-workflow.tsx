@@ -337,10 +337,11 @@ export function ScheduleWorkflow() {
               assignments before publishing.
             </p>
             <button
-              className="room-button"
+              className="room-button expand-action inline-flex items-center"
               disabled={pending}
               onClick={generate}
             >
+              {!pending && <span aria-hidden="true">+</span>}
               {pending ? "Generating…" : "Generate"}
             </button>
           </section>

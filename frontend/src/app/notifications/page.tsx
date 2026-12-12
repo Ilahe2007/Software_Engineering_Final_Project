@@ -9,11 +9,13 @@ export default async function Notifications() {
   return (
     <>
       <AccountNavigation current="/notifications" />
-      <main className="mx-auto max-w-3xl px-5 py-8 sm:py-12">
-        <h1 className="mb-6 text-4xl font-semibold tracking-tight">
+      <main className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-8 sm:py-12">
+        <h1 className="text-4xl font-semibold tracking-tight">
           Notifications
         </h1>
-        <NotificationList initial={first} />
+        <div className="max-w-3xl">
+          <NotificationList initial={first} />
+        </div>
       </main>
     </>
   );

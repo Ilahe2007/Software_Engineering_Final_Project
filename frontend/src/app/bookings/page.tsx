@@ -39,8 +39,8 @@ export default async function MyBookings() {
   return (
     <>
       <AccountNavigation current="/bookings" />
-      <main className="mx-auto max-w-4xl px-5 py-8 sm:py-12">
-        <h1 className="mb-6 text-4xl font-semibold tracking-tight">My Bookings</h1>
+      <main className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-8 sm:py-12">
+        <h1 className="text-4xl font-semibold tracking-tight">My Bookings</h1>
         {!response?.ok ? (
           <PageError message="Could not load your bookings. Reload to try again." />
         ) : bookings.length === 0 ? (

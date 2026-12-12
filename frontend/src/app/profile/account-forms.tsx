@@ -64,7 +64,7 @@ export function PasswordForm() {
       method="post"
       noValidate
       onSubmit={submit}
-      className="mt-5 grid gap-4 rounded-xl border border-ink/15 bg-white p-6"
+      className="grid gap-4 rounded-xl border border-ink/15 bg-white p-6"
     >
       <div>
         <h2 className="text-xl font-semibold">Change password</h2>
@@ -92,7 +92,7 @@ export function PasswordForm() {
 export function DeleteAccount() {
   const [open, setOpen] = useState(false);
   return (
-    <section className="mt-6 border-t border-ink/15 pt-4">
+    <section className="border-t border-ink/15 pt-4">
       {open ? (
         <ConfirmDeletion close={() => setOpen(false)} />
       ) : (

@@ -15,7 +15,7 @@ from werkzeug.serving import make_server
 
 from app import create_app
 from app.extensions import db
-from app.models import Room, RoomType, ScheduleNotification, User
+from app.models import Equipment, Room, RoomType, ScheduleNotification, User
 
 FRONTEND = Path(__file__).resolve().parents[1]
 
@@ -24,7 +24,10 @@ FRONTEND = Path(__file__).resolve().parents[1]
 def site():
     app = create_app("testing")
     with app.app_context():
-        db.session.add(Room(code="B-201", building="B", capacity=30, room_type=RoomType(name="lab")))
+        db.session.add(Room(
+            code="B-201", building="B", capacity=30, room_type=RoomType(name="lab"),
+            equipment=[Equipment(name="projector"), Equipment(name="whiteboard")],
+        ))
         db.session.commit()
 
     api = make_server("127.0.0.1", 0, app)
@@ -161,6 +164,31 @@ def test_feedback(site):
     fill("password", admin["password"])
     click("Sign in")
     page.wait_for_url("**/rooms")
+    page.set_viewport_size({"width": 1280, "height": 900})
+    nav = page.get_by_role("navigation", name="Main navigation")
+    expect(nav.get_by_role("button", name="Menu")).to_be_hidden()
+    expect(nav.get_by_text("Admin", exact=True)).to_be_visible()
+    assert nav.bounding_box()["height"] < 80
+    filters = page.locator("summary")
+    expect(page.locator("details")).not_to_have_attribute("open", "")
+    filters.click()
+    page.get_by_role("combobox", name="Building").select_option("B")
+    page.get_by_role("combobox", name="Room type").select_option("lab")
+    fill("min_capacity", "25")
+    page.get_by_label("projector").check()
+    page.get_by_label("whiteboard").check()
+    click("Find rooms")
+    expect(filters).to_contain_text("projector")
+    expect(page.get_by_role("link", name="View room B-201")).to_be_visible()
+    page.set_viewport_size({"width": 320, "height": 800})
+    filters.click()
+    expect(page.get_by_label("projector")).to_be_checked()
+    expect(page.get_by_label("whiteboard")).to_be_checked()
+    fits()
+    page.get_by_text("Clear filters", exact=True).click()
+    page.wait_for_url("**/rooms")
+    page.goto("/rooms?start=12:00")
+    expect(page.get_by_text("Enter an end time.")).to_be_visible()
     page.set_viewport_size({"width": 1280, "height": 900})
     with app.app_context():
         lab = db.session.get(Room, 1).room_type

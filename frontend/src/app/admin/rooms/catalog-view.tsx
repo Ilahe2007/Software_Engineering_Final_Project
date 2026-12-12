@@ -95,10 +95,10 @@ export function CatalogView({
         </nav>
         {needsType ? (
           <Link
-            className="text-campus-700 underline"
+            className="room-button expand-action inline-flex items-center transition-colors"
             href="/admin/rooms?tab=room-types"
           >
-            Create a room type first
+            <span aria-hidden="true">+</span>Create a room type first
           </Link>
         ) : (
           <button
