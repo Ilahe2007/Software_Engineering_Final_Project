@@ -10,17 +10,12 @@ export default async function SignInPage({
 }: {
   searchParams: Promise<{
     next?: string | string[];
-    registered?: string | string[];
   }>;
 }) {
-  const { next, registered } = await searchParams;
+  const { next } = await searchParams;
   return (
     <AuthPanel title="Sign in" description="Access your campus room bookings.">
-      <AuthForm
-        mode="sign-in"
-        next={safeReturnPath(next)}
-        registered={registered === "1"}
-      />
+      <AuthForm mode="sign-in" next={safeReturnPath(next)} />
     </AuthPanel>
   );
 }

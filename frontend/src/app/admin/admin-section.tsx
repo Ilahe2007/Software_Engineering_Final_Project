@@ -1,3 +1,4 @@
+import { PageError } from "../../components/feedback";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { AccountNavigation } from "../../components/account-navigation";
@@ -32,11 +33,13 @@ export async function AdminSection({
         {isAdmin ? (
           children
         ) : (
-          <p role="alert">
-            {account
-              ? "Only administrators can access this page."
-              : "Could not verify your account. Reload to try again."}
-          </p>
+          <PageError
+            message={
+              account
+                ? "Only administrators can access this page."
+                : "Could not verify your account. Reload to try again."
+            }
+          />
         )}
       </main>
     </>

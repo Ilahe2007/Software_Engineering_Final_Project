@@ -1,6 +1,7 @@
+import { failure, fieldProps } from "../../lib/feedback";
+import { FieldError, PageError } from "../../components/feedback";
 import Link from "next/link";
 import {
-  apiMessage,
   roomFilters,
   roomRequest,
   type Query,
@@ -34,8 +35,13 @@ export default async function RoomFinder({
     .catch(() => []);
   let rooms: Room[] = [];
   let error = "";
+  let errors: Record<string, string> = {};
   if (Boolean(start) !== Boolean(end))
-    error = "Enter both a start and an end time, or leave both empty.";
+    errors[start ? "end" : "start"] = start
+      ? "Enter an end time."
+      : "Enter a start time.";
+  else if (start && end && start >= end)
+    errors.end = "Choose a time after the start.";
   else {
     const query = new URLSearchParams(filters);
     if (start && end) {
@@ -48,8 +54,16 @@ export default async function RoomFinder({
     );
     if (!response)
       error = "Room availability is unavailable. Please try again.";
-    else if (!response.ok) error = await apiMessage(response);
-    else {
+    else if (!response.ok) {
+      const result = await failure(
+        response,
+        [...fields.map(([name]) => name), "time"],
+        "Could not load room availability. Try again.",
+      );
+      errors = result.errors ?? {};
+      if (errors.time) errors.start = errors.time;
+      error = result.error ?? "";
+    } else {
       const data = await response.json();
       rooms = start
         ? data.free_rooms
@@ -60,6 +74,7 @@ export default async function RoomFinder({
     <>
       <h1 className="text-4xl font-semibold tracking-tight">Room finder</h1>
       <form
+        key={filters.toString()}
         action="/rooms"
         className="my-8 space-y-5 rounded-xl border border-ink/15 bg-white p-5 sm:p-6"
       >
@@ -94,6 +109,7 @@ export default async function RoomFinder({
                     </span>
                     <input
                       name={name}
+                      {...fieldProps(name, errors[name])}
                       type={type}
                       list={name === "room_type" ? "room-types" : undefined}
                       defaultValue={filters.get(name) || ""}
@@ -106,6 +122,7 @@ export default async function RoomFinder({
                       }
                       className="auth-input"
                     />
+                    <FieldError name={name} message={errors[name]} />
                   </label>
                 ),
               )}
@@ -128,8 +145,8 @@ export default async function RoomFinder({
         </div>
       </form>
       {error ? (
-        <p role="alert">{error}</p>
-      ) : (
+        <PageError message={error} />
+      ) : Object.keys(errors).length ? null : (
         <>
           <h2 className="mb-4 text-xl font-semibold">
             {rooms.length} {rooms.length === 1 ? "room" : "rooms"} found

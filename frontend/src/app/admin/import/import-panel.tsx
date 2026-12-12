@@ -3,17 +3,8 @@
 import Link from "next/link";
 import { useState, useTransition, type FormEvent } from "react";
 
-// Matches ImportRowError.to_dict() in the university data adapters.
-type RowError = {
-  row: number;
-  external_id: string | null;
-  errors: Record<string, string>;
-};
-
-type ImportResult = {
-  counts: Record<string, number>;
-  errors: RowError[];
-};
+import { useToast } from "../../../components/feedback";
+import { importActivities, type ImportResult } from "./actions";
 
 function ImportResults({ result }: { result: ImportResult }) {
   return (
@@ -56,12 +47,8 @@ function ImportResults({ result }: { result: ImportResult }) {
   );
 }
 
-// Supply the server action once the sync endpoint's upload contract is available.
-export function ImportPanel({
-  importAction,
-}: {
-  importAction?: (file: File) => Promise<ImportResult>;
-}) {
+export function ImportPanel() {
+  const notify = useToast();
   const [file, setFile] = useState<File>();
   const [result, setResult] = useState<ImportResult>();
   const [error, setError] = useState("");
@@ -73,6 +60,8 @@ export function ImportPanel({
     setError("");
     if (selected && !/\.(csv|json)$/i.test(selected.name)) {
       setError("Choose a CSV or JSON file.");
+    } else if (selected && selected.size > 5 * 1024 * 1024) {
+      setError("Choose a file no larger than 5 MB.");
     } else if (selected?.size === 0) {
       setError("This file is empty. Choose a file with activities.");
     }
@@ -80,15 +69,26 @@ export function ImportPanel({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!file || !importAction || pending || error) return;
+    if (!file || pending || error) return;
     startTransition(async () => {
-      try {
-        setResult(await importAction(file));
-      } catch {
-        setError(
-          "Could not confirm the import. Check the schedule before trying again.",
+      const { result, fileError, error } = await importActivities(file);
+      if (fileError) return setError(fileError);
+      if (!result)
+        return notify("error", error ?? "Could not import the file.");
+      setResult(result);
+      const { created, updated, failed } = result.counts;
+      if (failed)
+        notify(
+          created + updated ? "warning" : "error",
+          failed +
+            (failed === 1 ? " row failed." : " rows failed.") +
+            " Review the results below.",
         );
-      }
+      else
+        notify(
+          "success",
+          `Import complete. ${created} created, ${updated} updated.`,
+        );
     });
   }
 
@@ -106,7 +106,7 @@ export function ImportPanel({
           </a>
         </div>
         <p id="file-formats" className="mt-2 text-sm text-ink-secondary">
-          Use a CSV or JSON file with times in Baku local time.
+          Upload a UTF-8 CSV or JSON file up to 5 MB. Use Baku local time.
         </p>
         <label className="relative my-5 flex cursor-pointer flex-col items-start gap-3 rounded-lg border border-ink/15 bg-campus-50 p-4 transition-colors hover:border-campus-700 focus-within:outline-2 focus-within:outline-campus-700 sm:flex-row sm:items-center">
           <span className="shrink-0 rounded-lg border border-campus-700 bg-white px-4 py-2.5 text-sm font-medium text-campus-700">
@@ -127,9 +127,11 @@ export function ImportPanel({
               error ? "file-formats file-error" : "file-formats"
             }
             aria-invalid={!!error}
-            onChange={(event) => chooseFile(event.target.files?.[0])}
+            onChange={(event) => {
+              chooseFile(event.target.files?.[0]);
+              event.target.value = "";
+            }}
             disabled={pending}
-            required
           />
         </label>
         {error && (
@@ -142,19 +144,9 @@ export function ImportPanel({
           </p>
         )}
         <div className="flex flex-col items-start gap-3 border-t border-ink/10 pt-4 sm:flex-row sm:items-center sm:justify-between">
-          {!importAction && (
-            <p
-              id="import-status"
-              className="max-w-sm text-sm text-ink-secondary"
-            >
-              Import is unavailable until the academic sync service is
-              connected.
-            </p>
-          )}
           <button
             className="room-button w-full shrink-0 disabled:cursor-not-allowed disabled:bg-raised disabled:text-ink-secondary disabled:opacity-100 sm:w-auto"
-            aria-describedby={!importAction ? "import-status" : undefined}
-            disabled={!importAction || !file || !!error || pending || !!result}
+            disabled={!file || !!error || pending || !!result}
           >
             {pending ? "Importing…" : "Import activities"}
           </button>

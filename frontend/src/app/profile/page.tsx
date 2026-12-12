@@ -1,8 +1,9 @@
+import { PageError } from "../../components/feedback";
 import { AccountNavigation } from "../../components/account-navigation";
 import { redirect } from "next/navigation";
 import { flaskAuthRequest, requireToken } from "../../lib/flask-auth";
 import { authPageHref } from "../../lib/return-path";
-import { PasswordForm, SignOut } from "./account-forms";
+import { DeleteAccount, PasswordForm, SignOut } from "./account-forms";
 
 export const metadata = { title: "My account" };
 
@@ -39,9 +40,10 @@ export default async function Profile() {
               <SignOut />
             </section>
             <PasswordForm />
+            <DeleteAccount />
           </>
         ) : (
-          <p role="alert">Could not load your account. Reload to try again.</p>
+          <PageError message="Could not load your account. Reload to try again." />
         )}
       </main>
     </>

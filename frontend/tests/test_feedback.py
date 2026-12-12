@@ -1,0 +1,221 @@
+"""Exercise the production UI against a temporary Flask database."""
+import os
+import secrets
+import socket
+import subprocess
+import threading
+import time
+from datetime import date, timedelta
+from pathlib import Path
+from urllib.request import urlopen
+
+import pytest
+from playwright.sync_api import expect, sync_playwright
+from werkzeug.serving import make_server
+
+from app import create_app
+from app.extensions import db
+from app.models import Room, RoomType, ScheduleNotification, User
+
+FRONTEND = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture
+def site():
+    app = create_app("testing")
+    with app.app_context():
+        db.session.add(Room(code="B-201", building="B", capacity=30, room_type=RoomType(name="lab")))
+        db.session.commit()
+
+    api = make_server("127.0.0.1", 0, app)
+    threading.Thread(target=api.serve_forever, daemon=True).start()
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    origin = f"http://127.0.0.1:{port}"
+    process = subprocess.Popen(
+        ["node", "node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", str(port)],
+        cwd=FRONTEND,
+        env=dict(os.environ, FLASK_API_ORIGIN=f"http://127.0.0.1:{api.server_port}"),
+    )
+    try:
+        for _ in range(60):
+            if process.poll() is not None:
+                raise RuntimeError("Build the frontend before running this test")
+            try:
+                with urlopen(origin + "/login", timeout=2):
+                    break
+            except OSError:
+                time.sleep(0.25)
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(channel=os.getenv("BROWSER_CHANNEL"))
+            page = browser.new_page(base_url=origin, viewport={"width": 360, "height": 800})
+            page.set_default_timeout(8000)
+            yield app, page
+            browser.close()
+    finally:
+        process.terminate()
+        process.wait(timeout=10)
+        api.shutdown()
+        api.server_close()
+
+
+def test_feedback(site):
+    app, page = site
+    password, replacement = secrets.token_urlsafe(20), secrets.token_urlsafe(20)
+    email = "student@example.test"
+    day = (date.today() + timedelta(days=30)).isoformat()
+    path = f"/rooms/1/book?date={day}&start=10:00&end=11:00"
+
+    def click(name):
+        page.get_by_role("button", name=name, exact=True).click()
+
+    def fill(name, value):
+        page.locator(f'input[name="{name}"]').fill(value)
+
+    def notice(kind, message):
+        expect(page.locator(f'[data-toast="{kind}"]')).to_contain_text(message)
+
+    def fits():
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+    page.goto("/sign-in?next=%2Fprofile")
+    page.wait_for_url("**/login?next=*")
+    page.goto(path)
+    page.get_by_role("link", name="Create an account").click()
+    click("Create account")
+    expect(page.locator('[aria-invalid="true"]')).to_have_count(3)
+    fill("full_name", "Test Student")
+    fill("email", email)
+    fill("password", password)
+    click("Create account")
+    notice("success", "Account created")
+    page.wait_for_url("**/login?*")
+    fill("email", email)
+    fill("password", "incorrect")
+    click("Sign in")
+    notice("error", "Invalid email or password")
+    fill("password", password)
+    click("Sign in")
+    page.wait_for_url("**/rooms/1/book?*")
+    notice("success", "Signed in")
+    expect(page.locator('input[name=start]')).to_have_value("10:00")
+    click("Confirm booking")
+    expect(page.locator("#title-error")).to_be_visible()
+    fill("title", "Seminar")
+    fill("attendees", "40")
+    click("Confirm booking")
+    expect(page.locator("#attendees-error")).to_contain_text("30 seats")
+    fill("attendees", "10")
+    click("Confirm booking")
+    notice("success", "Booking confirmed")
+    click("Menu")
+    expect(page.get_by_role("link", name="My account")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.get_by_role("button", name="Menu")).to_be_focused()
+    page.goto("/bookings")
+    click("Reschedule")
+    fill("end", day + "T09:30")
+    click("Save new time")
+    expect(page.locator("#end-1-error")).to_be_visible()
+    fits()
+    fill("end", day + "T11:30")
+    click("Save new time")
+    notice("success", "Booking rescheduled")
+    click("Cancel booking")
+    click("Confirm cancellation")
+    notice("success", "Booking cancelled")
+    page.goto("/profile")
+    click("Save password")
+    expect(page.locator("#current_password-error")).to_contain_text("required")
+    expect(page.locator("#new_password-error")).to_contain_text("required")
+    expect(page.locator("#current_password")).to_be_focused()
+    fill("current_password", password)
+    fill("new_password", password)
+    click("Save password")
+    expect(page.locator("#new_password-error")).to_contain_text("different")
+    fill("current_password", "incorrect")
+    fill("new_password", replacement)
+    click("Save password")
+    expect(page.locator("#current_password-error")).to_contain_text("incorrect")
+    expect(page.locator("#new_password")).to_have_value(replacement)
+    fill("current_password", password)
+    click("Save password")
+    notice("success", "Password changed")
+    for name in ("current_password", "new_password"):
+        expect(page.locator("#" + name)).to_have_value("")
+    page.reload()
+    expect(page.get_by_text(email)).to_be_visible()
+    fits()
+    click("Sign out")
+    page.wait_for_url("**/login")
+    notice("success", "Signed out")
+
+    client = app.test_client()
+    admin = dict(email="admin@example.test", password=secrets.token_urlsafe(20))
+    uid = client.post("/api/v1/auth/register", json=dict(**admin, full_name="Test Admin")).json["id"]
+    with app.app_context():
+        db.session.get(User, uid).role = "admin"
+        db.session.commit()
+    fill("email", admin["email"])
+    fill("password", admin["password"])
+    click("Sign in")
+    page.wait_for_url("**/rooms")
+    page.set_viewport_size({"width": 1280, "height": 900})
+    page.goto("/admin/rooms")
+    click("Add room")
+    click("Save changes")
+    expect(page.locator("#code-error")).to_be_visible()
+    expect(page.locator("#capacity-error")).to_be_visible()
+    click("Cancel")
+    page.goto("/admin/import")
+    file = page.locator('input[type=file]')
+    file.set_input_files({"name": "invalid.csv", "mimeType": "text/csv", "buffer": b"title\nSeminar\n"})
+    click("Import activities")
+    expect(page.locator("#file-error")).to_contain_text("missing required columns")
+    sample = FRONTEND / "public" / "sample-activities.csv"
+    mixed = sample.read_bytes().replace(b"lecture,30,", b"lecture,0,")
+    file.set_input_files({"name": "mixed.csv", "mimeType": "text/csv", "buffer": mixed})
+    click("Import activities")
+    notice("warning", "failed")
+    expect(page.get_by_text("Row 2", exact=False)).to_be_visible()
+    file.set_input_files(sample)
+    click("Import activities")
+    notice("success", "1 created, 1 updated")
+    page.get_by_text("Open Schedule").click()
+    click("Generate")
+    recipient = page.get_by_label("Recipients for activity #1", exact=True)
+    expect(page.locator("tbody")).to_contain_text("Algorithm exercises")
+    recipient.fill("abc")
+    expect(page.get_by_role("button", name="Publish", exact=True)).to_be_disabled()
+    recipient.fill(str(uid))
+    click("Publish")
+    click("Confirm publish")
+    expect(recipient).to_have_attribute("aria-invalid", "true")
+    recipient.fill("1")
+    for width in (320, 768, 1280):
+        page.set_viewport_size({"width": width, "height": 800})
+        fits()
+    click("Publish")
+    click("Confirm publish")
+    notice("success", "published")
+    with app.app_context():
+        assert [row.user_id for row in db.session.query(ScheduleNotification)] == [1]
+    page.goto("/profile")
+    click("Sign out")
+    page.wait_for_url("**/login")
+    fill("email", email)
+    fill("password", replacement)
+    click("Sign in")
+    page.wait_for_url("**/rooms")
+    page.goto("/notifications")
+    expect(page.get_by_text("An academic schedule", exact=False)).to_be_visible()
+    page.goto("/profile")
+    click("Delete account")
+    fill("password", replacement)
+    click("Delete my account")
+    expect(page.locator("#confirm-error")).to_be_visible()
+    page.get_by_role("checkbox").check()
+    click("Delete my account")
+    page.wait_for_url("**/login")
+    notice("success", "Account deleted")

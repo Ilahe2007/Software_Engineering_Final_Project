@@ -14,7 +14,7 @@ npm ci
 npm run dev
 ```
 
-Open [Sign In](http://localhost:3000/sign-in) or [Sign Up](http://localhost:3000/register).
+Open [Sign In](http://localhost:3000/login) or [Sign Up](http://localhost:3000/register).
 The Next.js server connects to Flask at `http://127.0.0.1:5000` by default. Set
 `FLASK_API_ORIGIN` in `.env.local` to point to a different Flask instance.
 
@@ -22,10 +22,28 @@ To preserve a booking selection, pass the frontend destination as the `next`
 query parameter. For example, a room page can link to sign-in with
 `next=/rooms/42/book?date=2026-12-10&start=10:00&end=11:00` encoded as one query
 value. Sign In and Sign Up keep that value across both screens. Successful
-sign-in without a return path opens the session confirmation page.
+sign-in without a return path opens Room Finder. Older /sign-in links redirect to /login.
+
+My Bookings lets users reschedule or cancel upcoming bookings. My account
+supports password changes and account deletion. Deletion requires the current
+password and explicit confirmation.
+
+Administrators can upload UTF-8 CSV or JSON files up to 5 MB from Academic
+Import. Review skipped rows before generating a schedule. Enter the affected
+teacher and student account IDs per activity to send publication notifications.
+Empty recipient fields send no notifications for that activity.
 
 ```powershell
 npm run lint
 npm run typecheck
 npm run build
+```
+
+After building, run the browser test from the repository root with the backend
+dependencies installed. It uses local servers and an isolated in-memory database.
+
+```powershell
+python -m pip install playwright
+python -m playwright install chromium
+python -m pytest frontend/tests/test_feedback.py -q
 ```

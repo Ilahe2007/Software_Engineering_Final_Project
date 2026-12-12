@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import type { ReactNode } from "react";
+import { ToastProvider } from "../components/feedback";
 import "./globals.css";
 
 const plexSans = IBM_Plex_Sans({
@@ -17,14 +18,14 @@ const plexMono = IBM_Plex_Mono({
 
 export const metadata: Metadata = {
   title: { default: "UniSpace", template: "%s | UniSpace" },
-  description: "Sign in to UniSpace or create an account.",
+  description: "Find and book campus rooms with UniSpace.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${plexSans.variable} ${plexMono.variable}`}>
       <body className="bg-paper font-sans text-ink antialiased">
-        {children}
+        <ToastProvider>{children}</ToastProvider>
       </body>
     </html>
   );

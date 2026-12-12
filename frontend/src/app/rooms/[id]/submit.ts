@@ -5,12 +5,10 @@ import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { sessionCookieName } from "../../../lib/flask-auth";
 import { authPageHref } from "../../../lib/return-path";
-import { apiMessage, roomRequest } from "../../../lib/rooms";
+import { failure, type Feedback } from "../../../lib/feedback";
+import { roomRequest } from "../../../lib/rooms";
 
-export async function bookRoom(
-  previous: { message: string; confirmed: boolean },
-  form: FormData,
-) {
+export async function bookRoom(form: FormData): Promise<Feedback> {
   const id = Number(form.get("room_id"));
   const date = String(form.get("date"));
   const start = String(form.get("start"));
@@ -37,13 +35,16 @@ export async function bookRoom(
   }).catch(() => null);
   if (!response)
     return {
-      message:
+      error:
         "Could not confirm the booking. Check My Bookings before trying again.",
-      confirmed: false,
     };
   if (response.status === 401) redirect(authPageHref("/login", next));
   if (response.status === 409) refresh();
   if (!response.ok)
-    return { message: await apiMessage(response), confirmed: false };
-  return { message: "Booking confirmed", confirmed: true };
+    return failure(
+      response,
+      ["start", "end", "title", "attendees", "room_type", "equipment"],
+      "Could not book this room. Try again.",
+    );
+  return { success: "Booking confirmed" };
 }

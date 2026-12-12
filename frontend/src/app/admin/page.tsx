@@ -1,3 +1,5 @@
+import { FieldError, PageError } from "../../components/feedback";
+import { fieldProps } from "../../lib/feedback";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AccountNavigation } from "../../components/account-navigation";
@@ -74,6 +76,8 @@ export default async function AdminPage({
     headers: { Authorization: "Bearer " + token },
   }).catch(() => null);
   if (response?.status === 401) redirect(authPageHref("/login", path));
+  const dateError =
+    response?.status === 400 ? "Choose a valid date." : undefined;
   const denied = response?.status === 403;
   const stats: Stats | null = response?.ok
     ? await response.json().catch(() => null)
@@ -97,12 +101,14 @@ export default async function AdminPage({
                 Date
                 <input
                   key={date}
+                  {...fieldProps("date", dateError)}
                   className="auth-input"
                   type="date"
                   name="date"
                   required
                   defaultValue={date}
                 />
+                <FieldError name="date" message={dateError} />
               </label>
               <button className="room-button shrink-0 cursor-pointer transition-colors">
                 Show day
@@ -112,19 +118,17 @@ export default async function AdminPage({
         </div>
         {stats ? (
           <Overview stats={stats} />
-        ) : (
+        ) : dateError ? null : (
           <div role="alert" className="rounded-xl bg-white p-5">
             {denied ? (
               <p>Only administrators can view room utilization.</p>
-            ) : response?.status === 400 ? (
-              <p>Choose a valid date and try again.</p>
             ) : (
-              <p>
-                Could not load room statistics.{" "}
+              <div>
+                <PageError message="Could not load room statistics." />
                 <a href={path} className="underline">
                   Try again
                 </a>
-              </p>
+              </div>
             )}
             {denied && (
               <Link href="/rooms" className="text-campus-700 underline">

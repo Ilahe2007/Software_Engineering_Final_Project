@@ -1,99 +1,52 @@
 "use server";
 
-import { redirect } from "next/navigation";
+import { failure, type Feedback } from "../lib/feedback";
 import { flaskAuthRequest, saveSession } from "../lib/flask-auth";
 import { authPageHref, safeReturnPath } from "../lib/return-path";
 
-const authFields = ["full_name", "email", "password"] as const;
-type AuthField = (typeof authFields)[number];
-
-export type AuthFormState = {
-  message?: string;
-  errors?: Partial<Record<AuthField, string>>;
+const unavailable = {
+  error: "The account service is unavailable. Try again in a moment.",
 };
 
-type FlaskAuthResponse = {
-  message?: string;
-  details?: Partial<Record<AuthField, string>>;
-  access_token?: string;
-  expires_in?: number;
-};
-
-const unavailable: AuthFormState = {
-  message: "The account service is unavailable. Try again in a moment.",
-};
-
-async function submitAuthForm(
+async function authenticate(
   endpoint: "login" | "register",
-  fields: readonly AuthField[],
   form: FormData,
-) {
-  const body = Object.fromEntries(
-    fields.map((field) => {
-      const value = form.get(field);
-      return [field, typeof value === "string" ? value : ""];
-    }),
-  );
-
-  try {
-    const response = await flaskAuthRequest(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const data = await response.json();
-    if (!data || typeof data !== "object") return null;
-    return { response, data: data as FlaskAuthResponse };
-  } catch {
-    return null;
+): Promise<Feedback> {
+  const fields =
+    endpoint === "login"
+      ? ["email", "password"]
+      : ["email", "password", "full_name"];
+  const response = await flaskAuthRequest(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(
+      Object.fromEntries(fields.map((key) => [key, form.get(key)])),
+    ),
+  }).catch(() => null);
+  if (!response || response.status >= 500) return unavailable;
+  if (!response.ok) {
+    const result = await failure(
+      response,
+      fields,
+      "Check your details and try again.",
+    );
+    if (response.status === 409 && result.error)
+      return { errors: { email: result.error } };
+    return result;
   }
-}
-
-function formError(data: FlaskAuthResponse, fallback: string): AuthFormState {
-  const errors: AuthFormState["errors"] = {};
-  for (const field of authFields) {
-    const message = data.details?.[field];
-    if (typeof message === "string") errors[field] = message;
-  }
-  if (Object.keys(errors).length) return { errors };
-
-  return {
-    message: typeof data.message === "string" ? data.message : fallback,
-  };
-}
-
-export async function signIn(
-  _previousState: AuthFormState,
-  form: FormData,
-): Promise<AuthFormState> {
-  const result = await submitAuthForm("login", ["email", "password"], form);
-  if (!result || result.response.status >= 500) return unavailable;
-
-  const { response, data } = result;
-  if (!response.ok)
-    return formError(data, "Sign in failed. Check your details and try again.");
-
-  if (!(await saveSession(data))) return unavailable;
-  redirect(safeReturnPath(form.get("next")) ?? "/");
-}
-
-export async function register(
-  _previousState: AuthFormState,
-  form: FormData,
-): Promise<AuthFormState> {
-  const result = await submitAuthForm("register", authFields, form);
-  if (!result || result.response.status >= 500) return unavailable;
-
-  const { response, data } = result;
-  if (response.status === 409) {
+  const next = safeReturnPath(form.get("next"));
+  if (endpoint === "register")
     return {
-      errors: {
-        email: data.message ?? "An account with this email already exists.",
-      },
+      success: "Account created. Sign in to continue.",
+      destination: authPageHref("/login", next),
     };
-  }
-  if (!response.ok)
-    return formError(data, "We couldn’t create your account. Try again.");
-
-  redirect(authPageHref("/sign-in", safeReturnPath(form.get("next")), true));
+  const session = await response.json().catch(() => null);
+  if (!session || !(await saveSession(session))) return unavailable;
+  return { success: "Signed in", destination: next ?? "/rooms" };
+}
+export async function signIn(form: FormData) {
+  return authenticate("login", form);
+}
+export async function register(form: FormData) {
+  return authenticate("register", form);
 }

@@ -1,17 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useRef, useState } from "react";
-import { register, signIn, type AuthFormState } from "../app/auth-actions";
+import { useState } from "react";
+import { register, signIn } from "../app/auth-actions";
+import { useFeedback } from "./feedback";
+import { passwordGuide } from "../lib/feedback";
 import { authPageHref } from "../lib/return-path";
 
 type AuthFormProps = {
   mode: "sign-in" | "register";
   next?: string;
-  registered?: boolean;
 };
 
-const initialState: AuthFormState = {};
 const fields = {
   full_name: { label: "Full name", type: "text", autoComplete: "name" },
   email: { label: "Email", type: "email", autoComplete: "email" },
@@ -22,11 +22,10 @@ const fields = {
   },
 } as const;
 
-export function AuthForm({ mode, next, registered = false }: AuthFormProps) {
+export function AuthForm({ mode, next }: AuthFormProps) {
   const isRegister = mode === "register";
-  const [state, action, pending] = useActionState(
+  const { submit, pending, errors } = useFeedback(
     isRegister ? register : signIn,
-    initialState,
   );
   const [values, setValues] = useState({
     full_name: "",
@@ -34,41 +33,22 @@ export function AuthForm({ mode, next, registered = false }: AuthFormProps) {
     password: "",
   });
   const [showPassword, setShowPassword] = useState(false);
-  const formRef = useRef<HTMLFormElement>(null);
   const fieldNames = isRegister
     ? (["full_name", "email", "password"] as const)
     : (["email", "password"] as const);
 
-  useEffect(() => {
-    if (state.errors)
-      formRef.current
-        ?.querySelector<HTMLInputElement>('[aria-invalid="true"]')
-        ?.focus();
-  }, [state]);
-
   return (
     <>
-      <form ref={formRef} action={action} noValidate className="mt-6 space-y-5">
+      <form
+        method="post"
+        onSubmit={submit}
+        noValidate
+        className="mt-6 space-y-5"
+      >
         {next && <input type="hidden" name="next" value={next} />}
-        {registered && !state.message && !state.errors && (
-          <p
-            role="status"
-            className="rounded-[10px] bg-campus-50 px-4 py-3 text-sm font-medium text-campus-700"
-          >
-            Account created. Sign in to continue
-          </p>
-        )}
-        {state.message && (
-          <p
-            role="alert"
-            className="rounded-[10px] border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
-          >
-            {state.message}
-          </p>
-        )}
         {fieldNames.map((name) => {
           const field = fields[name];
-          const error = state.errors?.[name];
+          const error = errors[name];
           const isPassword = name === "password";
           const passwordGuidance = isPassword && isRegister;
           const describedBy =
@@ -153,8 +133,7 @@ export function AuthForm({ mode, next, registered = false }: AuthFormProps) {
                   id="password-guide"
                   className="mt-2 text-sm leading-relaxed text-ink-secondary"
                 >
-                  Use 10–128 characters. Avoid common passwords and your email
-                  address.
+                  {passwordGuide}
                 </p>
               )}
               {error && (
@@ -186,7 +165,7 @@ export function AuthForm({ mode, next, registered = false }: AuthFormProps) {
       <p className="mt-6 border-t border-ink/8 pt-5 text-center text-sm text-ink-secondary">
         {isRegister ? "Already have an account?" : "New to UniSpace?"}{" "}
         <Link
-          href={authPageHref(isRegister ? "/sign-in" : "/register", next)}
+          href={authPageHref(isRegister ? "/login" : "/register", next)}
           className="rounded font-medium text-campus-700 underline underline-offset-3 transition-colors hover:text-campus-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-campus-700"
         >
           {isRegister ? "Sign in" : "Create an account"}

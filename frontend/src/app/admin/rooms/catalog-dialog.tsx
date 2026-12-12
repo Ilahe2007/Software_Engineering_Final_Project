@@ -1,12 +1,8 @@
 "use client";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  useTransition,
-  type FormEvent,
-} from "react";
+import { useEffect, useRef } from "react";
+import { FieldError, useFeedback } from "../../../components/feedback";
+import { fieldProps } from "../../../lib/feedback";
 import type { Room } from "../../../lib/rooms";
 import { updateCatalog } from "./actions";
 import {
@@ -21,7 +17,15 @@ export type Selection =
   | { mode: "create"; item?: never }
   | { mode: "edit" | "remove"; item: CatalogItem };
 
-function RoomFields({ room, catalog }: { room?: Room; catalog: Catalog }) {
+function RoomFields({
+  room,
+  catalog,
+  errors,
+}: {
+  room?: Room;
+  catalog: Catalog;
+  errors: Record<string, string>;
+}) {
   return (
     <>
       <label className="col-span-full sm:col-span-1">
@@ -29,55 +33,66 @@ function RoomFields({ room, catalog }: { room?: Room; catalog: Catalog }) {
         <input
           className="auth-input"
           name="code"
+          {...fieldProps("code", errors.code)}
           required
           maxLength={20}
           defaultValue={room?.code}
         />
+        <FieldError name="code" message={errors.code} />
       </label>
       <label className="col-span-full sm:col-span-1">
         Room name (optional)
         <input
           className="auth-input"
           name="name"
+          {...fieldProps("name", errors.name)}
           maxLength={100}
           defaultValue={room?.name ?? ""}
         />
+        <FieldError name="name" message={errors.name} />
       </label>
       <label>
         Building
         <input
           className="auth-input"
           name="building"
+          {...fieldProps("building", errors.building)}
           required
           maxLength={50}
           defaultValue={room?.building}
         />
+        <FieldError name="building" message={errors.building} />
       </label>
       <label>
         Floor (optional)
         <input
           className="auth-input"
           name="floor"
+          {...fieldProps("floor", errors.floor)}
           type="number"
           defaultValue={room?.floor ?? ""}
         />
+        <FieldError name="floor" message={errors.floor} />
       </label>
       <label>
         Capacity
         <input
           className="auth-input"
           name="capacity"
+          {...fieldProps("capacity", errors.capacity)}
           type="number"
           required
           min={1}
           defaultValue={room?.capacity}
         />
+        <FieldError name="capacity" message={errors.capacity} />
       </label>
       <label>
         Room type
         <select
           className="auth-input"
           name="room_type"
+          {...fieldProps("room_type", errors.room_type)}
           required
           defaultValue={room?.room_type ?? ""}
         >
@@ -90,6 +105,7 @@ function RoomFields({ room, catalog }: { room?: Room; catalog: Catalog }) {
             </option>
           ))}
         </select>
+        <FieldError name="room_type" message={errors.room_type} />
       </label>
       {catalog.equipment.length > 0 && (
         <fieldset className="col-span-full">
@@ -103,6 +119,7 @@ function RoomFields({ room, catalog }: { room?: Room; catalog: Catalog }) {
                 <input
                   type="checkbox"
                   name="equipment"
+                  {...fieldProps("equipment", errors.equipment)}
                   value={item.name}
                   className="size-4 accent-campus-700"
                   defaultChecked={room?.equipment.includes(item.name)}
@@ -111,6 +128,7 @@ function RoomFields({ room, catalog }: { room?: Room; catalog: Catalog }) {
               </label>
             ))}
           </div>
+          <FieldError name="equipment" message={errors.equipment} />
         </fieldset>
       )}
     </>
@@ -129,8 +147,6 @@ export function CatalogDialog({
   onClose: (message: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [error, setError] = useState("");
-  const [pending, startTransition] = useTransition();
   const { mode, item } = selection;
   const removing = mode === "remove";
   const room = category === "rooms";
@@ -145,23 +161,19 @@ export function CatalogDialog({
     return () => element.close();
   }, []);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (pending) return;
-    const form = removing ? null : new FormData(event.currentTarget);
-    setError("");
-    startTransition(async () => {
-      const message = await updateCatalog(category, item?.id ?? null, form);
-      if (message) {
-        setError(message);
-        return;
-      }
+  const { submit, pending, errors, result } = useFeedback(async (data) => {
+    const feedback = await updateCatalog(
+      category,
+      item?.id ?? null,
+      removing ? null : data,
+    );
+    if (!feedback.error && !feedback.errors) {
       if (removing)
-        onClose(itemLabel(item) + (room ? " deactivated." : " deleted."));
-      else onClose("Changes saved.");
-    });
-  }
-
+        onClose(itemLabel(item) + (room ? " deactivated" : " deleted"));
+      else onClose("Changes saved");
+    }
+    return feedback;
+  });
   return (
     <dialog
       ref={dialog}
@@ -178,7 +190,7 @@ export function CatalogDialog({
       >
         {title}
       </h2>
-      <form onSubmit={submit}>
+      <form noValidate onSubmit={submit}>
         <fieldset
           disabled={pending}
           className="grid grid-cols-2 gap-3 px-5 pb-4 text-sm sm:gap-4 sm:px-6 [&>label]:grid [&>label]:min-w-0 [&>label]:gap-1 [&_input]:min-w-0 [&_select]:min-w-0"
@@ -193,6 +205,7 @@ export function CatalogDialog({
             <RoomFields
               room={item && "code" in item ? item : undefined}
               catalog={catalog}
+              errors={errors}
             />
           ) : (
             <>
@@ -201,16 +214,19 @@ export function CatalogDialog({
                 <input
                   className="auth-input"
                   name="name"
+                  {...fieldProps("name", errors.name)}
                   required
                   maxLength={50}
                   defaultValue={item?.name ?? ""}
                 />
+                <FieldError name="name" message={errors.name} />
               </label>
               {category === "room-types" && (
                 <label className="col-span-full">
                   Description (optional)
                   <textarea
                     name="description"
+                    {...fieldProps("description", errors.description)}
                     maxLength={255}
                     rows={3}
                     className="rounded-lg border border-input-border p-3 text-base"
@@ -220,17 +236,18 @@ export function CatalogDialog({
                         : ""
                     }
                   />
+                  <FieldError name="description" message={errors.description} />
                 </label>
               )}
             </>
           )}
         </fieldset>
-        {error && (
+        {result.error && (
           <p
             role="alert"
             className="mx-5 mb-4 wrap-anywhere border-l-2 border-red-800 bg-red-50 p-3 text-sm text-red-900 sm:mx-6"
           >
-            {error}
+            {result.error}
           </p>
         )}
         <div className="sticky bottom-0 flex justify-end gap-5 border-t border-ink/10 bg-white px-5 py-4 sm:px-6">

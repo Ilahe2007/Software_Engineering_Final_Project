@@ -1,3 +1,4 @@
+import { PageError } from "../../../components/feedback";
 import { roomRequest, type Query } from "../../../lib/rooms";
 import { AdminSection } from "../admin-section";
 import { isCategory, type Category } from "./catalog";
@@ -15,7 +16,7 @@ async function CatalogData({ category }: { category: Category }) {
   ).catch(() => null);
   if (!data) {
     return (
-      <p role="alert">Could not load the room catalog. Reload to try again.</p>
+      <PageError message="Could not load the room catalog. Reload to try again." />
     );
   }
   const [result, types, equipment] = data;

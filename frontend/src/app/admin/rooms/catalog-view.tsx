@@ -1,5 +1,6 @@
 "use client";
 
+import { useToast } from "../../../components/feedback";
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -46,7 +47,7 @@ export function CatalogView({
   catalog: Catalog;
 }) {
   const [selection, setSelection] = useState<Selection | null>(null);
-  const [notice, setNotice] = useState("");
+  const notify = useToast();
   const items = catalog[category];
   const rooms = category === "rooms";
   const needsType = rooms && !catalog["room-types"].length;
@@ -56,7 +57,6 @@ export function CatalogView({
     : "md:grid-cols-[1fr_2fr_10rem]";
 
   function open(next: Selection) {
-    setNotice("");
     setSelection(next);
   }
 
@@ -94,11 +94,6 @@ export function CatalogView({
           </button>
         )}
       </div>
-      {notice && (
-        <p role="status" className="mb-3 text-campus-700">
-          {notice}
-        </p>
-      )}
       {items.length === 0 ? (
         <p className="rounded-xl bg-white p-6">
           No {rooms ? "active rooms" : tabs[category].label.toLowerCase()} yet.
@@ -164,7 +159,7 @@ export function CatalogView({
           catalog={catalog}
           selection={selection}
           onClose={(message) => {
-            setNotice(message);
+            if (message) notify("success", message);
             setSelection(null);
           }}
         />

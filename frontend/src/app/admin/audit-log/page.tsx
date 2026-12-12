@@ -1,3 +1,4 @@
+import { PageError } from "../../../components/feedback";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireToken } from "../../../lib/flask-auth";
@@ -34,14 +35,18 @@ async function AuditLog({ page }: { page: number }) {
     redirect(authPageHref("/login", pageHref(page)));
   if (!response?.ok) {
     return (
-      <p role="alert">
-        {response
-          ? await apiMessage(response)
-          : "Could not load the audit log."}{" "}
+      <div>
+        <PageError
+          message={
+            response
+              ? await apiMessage(response)
+              : "Could not load the audit log."
+          }
+        />
         <a className="text-campus-700 underline" href={pageHref(page)}>
           Try again
         </a>
-      </p>
+      </div>
     );
   }
   const { records }: { records: AuditRecord[] } = await response.json();
@@ -95,7 +100,9 @@ async function AuditLog({ page }: { page: number }) {
           className="mt-3 grid grid-cols-3 items-center text-sm [&_a]:py-3 [&_a]:text-campus-700 [&_a]:underline [&_a]:underline-offset-4 [&_a]:focus-visible:outline-campus-700"
         >
           {page > 1 && <Link href={pageHref(page - 1)}>Previous</Link>}
-          <span className="col-start-2 text-center tabular-nums">Page {page}</span>
+          <span className="col-start-2 text-center tabular-nums">
+            Page {page}
+          </span>
           {records.length > pageSize && (
             <Link className="text-right" href={pageHref(page + 1)}>
               Next
