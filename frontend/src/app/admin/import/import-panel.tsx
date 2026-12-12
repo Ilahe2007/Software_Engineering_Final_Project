@@ -1,8 +1,9 @@
 "use client";
 
 import { Counter } from "../../../components/motion";
+import { ImportCourt } from "./import-court";
 import Link from "next/link";
-import { useState, useTransition, type FormEvent } from "react";
+import { useRef, useState, useTransition, type FormEvent } from "react";
 
 import { useToast } from "../../../components/feedback";
 import { importActivities, type ImportResult } from "./actions";
@@ -52,6 +53,8 @@ function ImportResults({ result }: { result: ImportResult }) {
 
 export function ImportPanel() {
   const notify = useToast();
+  const form = useRef<HTMLFormElement>(null);
+  const [round, setRound] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [removed, setRemoved] = useState<File>();
   const [file, setFile] = useState<File>();
@@ -60,6 +63,7 @@ export function ImportPanel() {
   const [pending, startTransition] = useTransition();
 
   function chooseFile(selected?: File) {
+    setRound((r) => r + 1);
     setRemoved(undefined);
     setResult(undefined);
     setFile(selected);
@@ -75,7 +79,7 @@ export function ImportPanel() {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!file || pending || error) return;
+    if (!file || pending || error || result) return;
     startTransition(async () => {
       const { result, fileError, error } = await importActivities(file);
       if (fileError) return setError(fileError);
@@ -98,9 +102,10 @@ export function ImportPanel() {
     });
   }
 
+  const ready = file && !result && !pending && !error ? file : undefined;
   return (
     <div className="max-w-2xl rounded-xl border border-ink/10 bg-white p-4 sm:p-6">
-      <form onSubmit={submit}>
+      <form ref={form} onSubmit={submit}>
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h2 className="text-xl font-semibold">Activity file</h2>
           <a
@@ -114,56 +119,104 @@ export function ImportPanel() {
         <p id="file-formats" className="mt-2 text-sm text-ink-secondary">
           Upload a UTF-8 CSV or JSON file up to 5 MB. Use Baku local time.
         </p>
-        <label
-          data-dragging={dragging}
-          onDragOver={(event) => {
-            event.preventDefault();
-            if (pending || !event.dataTransfer.types.includes("Files")) return;
-            event.dataTransfer.dropEffect = "copy";
-            setDragging(true);
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(event) => {
-            event.preventDefault();
-            setDragging(false);
-            if (pending) return;
-            const files = event.dataTransfer.files;
-            if (files.length !== 1) {
-              chooseFile();
-              setError("Drop one CSV or JSON file at a time.");
-              return;
-            }
-            chooseFile(files[0]);
-          }}
-          className="file-drop relative my-5 flex cursor-pointer flex-col items-start gap-3 rounded-lg border border-ink/15 bg-campus-50 p-4 transition-colors hover:border-campus-700 focus-within:outline-2 focus-within:outline-campus-700 sm:flex-row sm:items-center"
-        >
-          <span className="shrink-0 rounded-lg border border-campus-700 bg-white px-4 py-2.5 text-sm font-medium text-campus-700">
-            {file ? "Change file" : "Choose file"}
-          </span>
-          <span
-            className={`min-w-0 wrap-anywhere text-sm ${file ? "font-mono" : "text-ink-secondary"}`}
+        <div className="relative my-5 overflow-hidden rounded-xl border border-ink/10 bg-campus-50">
+          <label
+            data-dragging={dragging}
+            onDragOver={(event) => {
+              event.preventDefault();
+              if (pending || !event.dataTransfer.types.includes("Files"))
+                return;
+              event.dataTransfer.dropEffect = "copy";
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setDragging(false);
+              if (pending) return;
+              const files = event.dataTransfer.files;
+              if (files.length !== 1) {
+                chooseFile();
+                setError("Drop one CSV or JSON file at a time.");
+                return;
+              }
+              chooseFile(files[0]);
+            }}
+            className="file-drop absolute inset-x-0 top-0 h-full cursor-pointer rounded-xl text-center focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-campus-700"
+          >
+            <span className="mx-auto flex h-[44%] w-[76%] max-w-80 flex-col items-center rounded-b-xl border border-t-0 border-dashed border-campus-700/50 bg-white pt-2 sm:pt-5">
+              <span className="text-sm font-semibold text-campus-700 underline underline-offset-4 sm:text-base">
+                {dragging
+                  ? "Drop to select"
+                  : file
+                    ? "Change file"
+                    : "Choose file"}
+              </span>
+              <span className="text-xs text-ink-secondary sm:mt-1 sm:text-sm">
+                or drop a CSV or JSON here
+              </span>
+            </span>
+            <span className="sr-only">{file?.name}</span>
+            <input
+              className="sr-only"
+              type="file"
+              accept=".csv,.json"
+              aria-label="Activity file"
+              aria-describedby={
+                error ? "file-formats file-error" : "file-formats"
+              }
+              aria-invalid={!!error}
+              onChange={(event) => {
+                chooseFile(event.target.files?.[0]);
+                event.target.value = "";
+              }}
+              disabled={pending}
+            />
+          </label>
+          <ImportCourt
+            key={round}
+            file={ready}
+            onScore={() => form.current?.requestSubmit()}
+          />
+          {!ready && (
+            <p className="pointer-events-none absolute inset-x-3 bottom-[11%] text-center text-sm text-ink-secondary">
+              {pending
+                ? "Importing activities…"
+                : result
+                  ? "See import results below"
+                  : error
+                    ? "Check your file below"
+                    : "Select a file to take a shot"}
+            </p>
+          )}
+        </div>
+        {file && (
+          <div
+            className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm"
             aria-live="polite"
           >
-            {dragging
-              ? "Drop to select"
-              : (file?.name ?? "Or drop a file here")}
-          </span>
-          <input
-            className="sr-only"
-            type="file"
-            accept=".csv,.json"
-            aria-label="Activity file"
-            aria-describedby={
-              error ? "file-formats file-error" : "file-formats"
-            }
-            aria-invalid={!!error}
-            onChange={(event) => {
-              chooseFile(event.target.files?.[0]);
-              event.target.value = "";
-            }}
-            disabled={pending}
-          />
-        </label>
+            <div className="min-w-0 wrap-anywhere">
+              <strong className="font-medium">{file.name}</strong>
+              <span className="ml-2 text-ink-secondary">
+                {Math.ceil(file.size / 1024)} KB
+              </span>
+            </div>
+            {pending ? (
+              <progress
+                aria-label="Importing activities"
+                className="h-2 accent-campus-700"
+              />
+            ) : result ? (
+              <span
+                className={
+                  result.counts.failed ? "text-amber-900" : "text-campus-700"
+                }
+              >
+                {result.counts.failed ? "Review errors" : "Imported ✓"}
+              </span>
+            ) : null}
+          </div>
+        )}
         {(file || removed) && !result && (
           <button
             type="button"

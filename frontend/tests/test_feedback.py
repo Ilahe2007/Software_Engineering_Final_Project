@@ -215,8 +215,28 @@ def test_feedback(site):
     notice("warning", "failed")
     expect(page.get_by_text("Row 2", exact=False)).to_be_visible()
     file.set_input_files(sample)
-    click("Import activities")
+    shot = page.locator("[data-shot]")
+
+    def shoot(dx):
+        shot.scroll_into_view_if_needed()
+        box = shot.bounding_box()
+        x = box["x"] + box["width"] / 2
+        y = box["y"] + box["height"] / 2
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x + dx, y + 20, steps=6)
+        expect(page.locator("svg polyline")).to_be_visible()
+        page.mouse.up()
+
+    shoot(25)
+    expect(page.get_by_text("Missed.", exact=False)).to_be_visible()
+    expect(page.get_by_role("button", name="Import activities")).to_be_enabled()
+    page.set_viewport_size({"width": 360, "height": 800})
+    fits()
+    shoot(-22)
     notice("success", "1 created, 1 updated")
+    expect(shot).to_have_count(0)
+    page.set_viewport_size({"width": 1280, "height": 900})
     page.get_by_text("Open Schedule").click()
     click("Generate")
     recipient = page.get_by_label("Recipients for activity #1", exact=True)
