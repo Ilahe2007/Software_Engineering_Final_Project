@@ -1,5 +1,6 @@
 "use client";
 
+import { useRowMotion } from "../../components/motion";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -31,7 +32,10 @@ export function UtilizationTable({
   const [sort, setSort] = useState<SortKey>("utilization_percent");
   const [ascending, setAscending] = useState(false);
 
+  const { body, capture } = useRowMotion();
+
   function sortBy(key: SortKey) {
+    capture();
     setAscending(key === sort ? !ascending : key === "room_code");
     setSort(key);
   }
@@ -87,7 +91,10 @@ export function UtilizationTable({
             ))}
           </tr>
         </thead>
-        <tbody className="[&_td]:px-1 [&_td]:py-3 sm:[&_td]:px-3 lg:[&_td]:px-5">
+        <tbody
+          ref={body}
+          className="[&_td]:px-1 [&_td]:py-3 sm:[&_td]:px-3 lg:[&_td]:px-5"
+        >
           {sorted.map((room) => (
             <tr
               key={room.room_id}
@@ -113,8 +120,10 @@ export function UtilizationTable({
                     aria-hidden="true"
                   >
                     <div
-                      className="h-full bg-campus-600"
-                      style={{ width: room.utilization_percent + "%" }}
+                      className="usage-bar h-full origin-left bg-campus-600"
+                      style={{
+                        transform: `scaleX(${room.utilization_percent / 100})`,
+                      }}
                     />
                   </div>
                   <span className="font-medium sm:w-16">

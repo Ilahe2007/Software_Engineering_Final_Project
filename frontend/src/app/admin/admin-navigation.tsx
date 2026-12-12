@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useSlidingIndicator } from "../../components/motion";
 
 const sections = [
   { href: "/admin", label: "Overview" },
@@ -9,21 +12,39 @@ const sections = [
 ];
 
 export function AdminNavigation({ current }: { current: string }) {
+  const { container, bar } = useSlidingIndicator<HTMLElement>(
+    "nav-indicator:admin",
+    current,
+  );
   return (
     <nav
+      ref={container}
       aria-label="Administration"
-      className="mb-6 flex flex-wrap gap-x-5 border-b border-ink/15"
+      className="relative flex flex-wrap gap-x-6 gap-y-2 border-b border-ink/15"
     >
-      {sections.map(({ href, label }) => (
-        <Link
-          key={href}
-          href={href}
-          aria-current={current === href ? "page" : undefined}
-          className="border-b-2 border-transparent py-3 text-sm text-ink-secondary hover:text-campus-700 aria-[current=page]:border-campus-700 aria-[current=page]:font-semibold aria-[current=page]:text-campus-700"
-        >
-          {label}
-        </Link>
-      ))}
+      {sections.map(({ href, label }) => {
+        const active = current === href;
+        return (
+          <Link
+            key={href}
+            href={href}
+            aria-current={active ? "page" : undefined}
+            className={
+              "border-b-2 border-transparent py-3 text-sm " +
+              (active
+                ? "font-bold text-campus-700"
+                : "font-normal text-ink-secondary hover:text-campus-700")
+            }
+          >
+            {label}
+          </Link>
+        );
+      })}
+      <span
+        ref={bar}
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 left-0 h-0.5 rounded-full bg-campus-700"
+      />
     </nav>
   );
 }

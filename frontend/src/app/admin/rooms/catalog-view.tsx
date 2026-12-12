@@ -1,7 +1,8 @@
 "use client";
 
+import { useToast } from "../../../components/feedback";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useLayoutEffect, useRef } from "react";
 import {
   itemLabel,
   tabs,
@@ -46,7 +47,21 @@ export function CatalogView({
   catalog: Catalog;
 }) {
   const [selection, setSelection] = useState<Selection | null>(null);
-  const [notice, setNotice] = useState("");
+  const notify = useToast();
+  const tabsRef = useRef<HTMLElement>(null);
+
+  useLayoutEffect(() => {
+    const nav = tabsRef.current!;
+    const active = nav.querySelector<HTMLElement>('[aria-current="page"]')!;
+    function align() {
+      nav.style.setProperty("--tab-x", active.offsetLeft + "px");
+      nav.style.setProperty("--tab-width", active.offsetWidth + "px");
+    }
+    align();
+    const observer = new ResizeObserver(align);
+    for (const link of nav.children) observer.observe(link);
+    return () => observer.disconnect();
+  }, [category]);
   const items = catalog[category];
   const rooms = category === "rooms";
   const needsType = rooms && !catalog["room-types"].length;
@@ -56,7 +71,6 @@ export function CatalogView({
     : "md:grid-cols-[1fr_2fr_10rem]";
 
   function open(next: Selection) {
-    setNotice("");
     setSelection(next);
   }
 
@@ -64,15 +78,16 @@ export function CatalogView({
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
         <nav
+          ref={tabsRef}
           aria-label="Catalog categories"
-          className="flex w-full justify-between gap-1 rounded-xl bg-campus-100 p-1 sm:w-auto"
+          className="catalog-tabs relative isolate flex w-full justify-between gap-1 rounded-xl bg-campus-100 p-1 sm:w-auto"
         >
           {Object.entries(tabs).map(([key, tab]) => (
             <Link
               key={key}
               href={"/admin/rooms?tab=" + key}
               aria-current={key === category ? "page" : undefined}
-              className="grow rounded-lg px-1 py-2.5 text-center text-sm font-medium transition-colors hover:bg-campus-50 focus-visible:outline-2 focus-visible:outline-campus-700 aria-[current=page]:bg-white aria-[current=page]:text-campus-700 sm:px-4"
+              className="grow rounded-lg px-1 py-2.5 text-center text-sm font-medium transition-colors hover:bg-campus-50 focus-visible:outline-2 focus-visible:outline-campus-700 aria-[current=page]:hover:bg-transparent aria-[current=page]:text-campus-700 sm:px-4"
             >
               {tab.label}
             </Link>
@@ -80,25 +95,20 @@ export function CatalogView({
         </nav>
         {needsType ? (
           <Link
-            className="text-campus-700 underline"
+            className="room-button expand-action inline-flex items-center transition-colors"
             href="/admin/rooms?tab=room-types"
           >
-            Create a room type first
+            <span aria-hidden="true">+</span>Create a room type first
           </Link>
         ) : (
           <button
-            className="room-button cursor-pointer transition-colors"
+            className="room-button expand-action inline-flex items-center cursor-pointer transition-colors"
             onClick={() => open({ mode: "create" })}
           >
-            Add {tabs[category].singular}
+            <span aria-hidden="true">+</span>Add {tabs[category].singular}
           </button>
         )}
       </div>
-      {notice && (
-        <p role="status" className="mb-3 text-campus-700">
-          {notice}
-        </p>
-      )}
       {items.length === 0 ? (
         <p className="rounded-xl bg-white p-6">
           No {rooms ? "active rooms" : tabs[category].label.toLowerCase()} yet.
@@ -164,7 +174,7 @@ export function CatalogView({
           catalog={catalog}
           selection={selection}
           onClose={(message) => {
-            setNotice(message);
+            if (message) notify("success", message);
             setSelection(null);
           }}
         />

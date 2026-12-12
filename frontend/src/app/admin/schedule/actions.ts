@@ -17,6 +17,7 @@ type Draft = {
   }[];
 };
 
+type Participants = { activity_id: number; user_ids: number[] };
 type Publication = {
   schedule_id: number;
   assignment_count: number;
@@ -25,7 +26,11 @@ type Publication = {
 
 const path = "/admin/schedule";
 
-async function postSchedule(action: "generate" | "publish", id?: number) {
+async function postSchedule(
+  action: "generate" | "publish",
+  id?: number,
+  participants?: Participants[],
+) {
   const token = await requireToken(path);
   const response = await roomRequest("admin/schedule/" + action, {
     method: "POST",
@@ -33,7 +38,13 @@ async function postSchedule(action: "generate" | "publish", id?: number) {
       Authorization: "Bearer " + token,
       "Content-Type": "application/json",
     },
-    body: id === undefined ? undefined : JSON.stringify({ schedule_id: id }),
+    body:
+      id === undefined
+        ? undefined
+        : JSON.stringify({
+            schedule_id: id,
+            activity_participants: participants,
+          }),
   }).catch(() => null);
   if (response?.status === 401) redirect(authPageHref("/login", path));
   return response;
@@ -46,6 +57,17 @@ async function roomCodes(): Promise<Record<number, string>> {
   return Object.fromEntries(rooms.map((room) => [room.id, room.code]));
 }
 
+async function activityTitles(): Promise<Record<number, string>> {
+  const token = await requireToken(path);
+  const response = await roomRequest("admin/activities?status=draft", {
+    headers: { Authorization: "Bearer " + token },
+  });
+  if (!response.ok) return {};
+  const { activities }: { activities: { id: number; title: string }[] } =
+    await response.json();
+  return Object.fromEntries(activities.map(({ id, title }) => [id, title]));
+}
+
 export async function generateSchedule() {
   const response = await postSchedule("generate");
   if (!response)
@@ -55,21 +77,41 @@ export async function generateSchedule() {
   if (!response.ok)
     return { error: String(await apiMessage(response)) } as const;
   const draft: Draft = await response.json();
-  const codes = await roomCodes().catch(() => ({}) as Record<number, string>);
-  return { draft, codes } as const;
+  const fallback = (): Record<number, string> => ({});
+  const [codes, titles] = await Promise.all([
+    roomCodes().catch(fallback),
+    activityTitles().catch(fallback),
+  ]);
+  return { draft, codes, titles } as const;
 }
 
-export async function publishSchedule(id: number) {
+export async function publishSchedule(
+  id: number,
+  participants: Participants[],
+) {
   if (!Number.isSafeInteger(id) || id < 1) {
     return { error: "Invalid draft ID.", stale: true } as const;
   }
-  const response = await postSchedule("publish", id);
+  const response = await postSchedule("publish", id, participants);
   if (!response) {
     return {
       error:
         "Publication could not be confirmed. Check the audit log before retrying.",
       stale: false,
     } as const;
+  }
+  if (response.status === 400) {
+    const data = await response
+      .clone()
+      .json()
+      .catch(() => null);
+    if (data?.details?.["activity_participants.user_ids"])
+      return {
+        error:
+          "Check the recipient IDs. Only active teachers and students can be notified.",
+        participantsInvalid: true,
+        stale: false,
+      } as const;
   }
   if (!response.ok) {
     return {

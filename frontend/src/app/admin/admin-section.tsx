@@ -1,3 +1,4 @@
+import { PageError } from "../../components/feedback";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { AccountNavigation } from "../../components/account-navigation";
@@ -24,19 +25,21 @@ export async function AdminSection({
   return (
     <>
       <AccountNavigation current="/admin" isAdmin={isAdmin} />
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-5 sm:py-10">
+      <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6 sm:px-5 sm:py-10">
         {isAdmin && <AdminNavigation current={path} />}
-        <h1 className="mb-6 text-3xl font-semibold tracking-tight sm:text-4xl">
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
           {title}
         </h1>
         {isAdmin ? (
           children
         ) : (
-          <p role="alert">
-            {account
-              ? "Only administrators can access this page."
-              : "Could not verify your account. Reload to try again."}
-          </p>
+          <PageError
+            message={
+              account
+                ? "Only administrators can access this page."
+                : "Could not verify your account. Reload to try again."
+            }
+          />
         )}
       </main>
     </>

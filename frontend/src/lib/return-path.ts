@@ -19,12 +19,10 @@ export function safeReturnPath(value: unknown): string | undefined {
 }
 
 export function authPageHref(
-  path: "/login" | "/sign-in" | "/register",
+  path: "/login" | "/register",
   next?: string,
-  registered = false,
 ): string {
   const params = new URLSearchParams();
   if (next) params.set("next", next);
-  if (registered) params.set("registered", "1");
   return params.size ? path + "?" + params.toString() : path;
 }

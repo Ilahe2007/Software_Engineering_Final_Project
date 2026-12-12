@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useState } from "react";
+import { useFeedback, FieldError } from "../../../components/feedback";
+import { fieldProps } from "../../../lib/feedback";
 import type { Room, Slot } from "../../../lib/rooms";
 import { bookRoom } from "./submit";
 
@@ -18,16 +20,17 @@ export function RoomBooking({
   end: string;
   free: Slot[];
 }) {
-  const [result, action, pending] = useActionState(bookRoom, {
-    message: "",
-    confirmed: false,
-  });
+  const { result, submit, pending, errors } = useFeedback(bookRoom);
   const [from, setFrom] = useState(start);
   const [until, setUntil] = useState(end);
   const [title, setTitle] = useState("");
   const [attendees, setAttendees] = useState("1");
   const [requireType, setRequireType] = useState(false);
   const [equipment, setEquipment] = useState<string[]>([]);
+  const endError =
+    from && until && until <= from
+      ? "End time must be after start time."
+      : errors.end;
   const available =
     from < until &&
     free.some(
@@ -55,7 +58,7 @@ export function RoomBooking({
           <p className="text-xs text-ink-secondary">Campus time</p>
         </div>
       </header>
-      {result.confirmed ? (
+      {result.success ? (
         <div
           role="status"
           className="flex flex-wrap items-center justify-between gap-4 p-6"
@@ -66,7 +69,7 @@ export function RoomBooking({
           </Link>
         </div>
       ) : (
-        <form action={action} className="p-5 sm:p-6">
+        <form noValidate onSubmit={submit} className="p-5 sm:p-6">
           <fieldset
             disabled={pending}
             className="grid gap-4 sm:grid-cols-6 [&>label]:grid [&>label]:min-w-0 [&>label]:gap-1 [&>label]:text-sm"
@@ -79,10 +82,12 @@ export function RoomBooking({
                 className="auth-input font-mono"
                 type="time"
                 name="start"
+                {...fieldProps("start", errors.start)}
                 value={from}
                 onChange={(e) => setFrom(e.target.value)}
                 required
               />
+              <FieldError name="start" message={errors.start} />
             </label>
             <label className="sm:col-span-3">
               End time
@@ -90,10 +95,12 @@ export function RoomBooking({
                 className="auth-input font-mono"
                 type="time"
                 name="end"
+                {...fieldProps("end", endError)}
                 value={until}
                 onChange={(e) => setUntil(e.target.value)}
                 required
               />
+              <FieldError name="end" message={endError} />
             </label>
             {!available && (
               <div className="rounded-lg bg-campus-50 p-3 text-sm sm:col-span-full">
@@ -124,17 +131,20 @@ export function RoomBooking({
               <input
                 className="auth-input"
                 name="title"
+                {...fieldProps("title", errors.title)}
                 maxLength={120}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 required
               />
+              <FieldError name="title" message={errors.title} />
             </label>
             <label className="sm:col-span-2">
               Attendees
               <input
                 className="auth-input"
                 name="attendees"
+                {...fieldProps("attendees", errors.attendees)}
                 type="number"
                 min={1}
                 max={room.capacity}
@@ -142,6 +152,7 @@ export function RoomBooking({
                 onChange={(e) => setAttendees(e.target.value)}
                 required
               />
+              <FieldError name="attendees" message={errors.attendees} />
             </label>
             <fieldset className="sm:col-span-full [&_input]:accent-campus-700 [&_label]:inline-flex [&_label]:min-h-10 [&_label]:items-center [&_label]:gap-2">
               <legend className="text-sm font-medium">
@@ -156,6 +167,7 @@ export function RoomBooking({
                     <input
                       type="checkbox"
                       name="room_type"
+                      {...fieldProps("room_type", errors.room_type)}
                       value={room.room_type}
                       checked={requireType}
                       onChange={(e) => setRequireType(e.target.checked)}
@@ -168,6 +180,7 @@ export function RoomBooking({
                     <input
                       type="checkbox"
                       name="equipment"
+                      {...fieldProps("equipment", errors.equipment)}
                       value={item}
                       checked={equipment.includes(item)}
                       onChange={(e) =>
@@ -182,13 +195,10 @@ export function RoomBooking({
                   </label>
                 ))}
               </div>
+              <FieldError name="room_type" message={errors.room_type} />
+              <FieldError name="equipment" message={errors.equipment} />
             </fieldset>
           </fieldset>
-          {result.message && (
-            <p role="alert" className="mt-4">
-              {result.message}
-            </p>
-          )}
           <button className="room-button mt-6" disabled={pending || !available}>
             {pending ? "Confirming…" : "Confirm booking"}
           </button>

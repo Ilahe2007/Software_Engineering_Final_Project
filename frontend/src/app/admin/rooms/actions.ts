@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireToken } from "../../../lib/flask-auth";
 import { authPageHref } from "../../../lib/return-path";
-import { apiMessage, roomRequest } from "../../../lib/rooms";
+import { failure, type Feedback } from "../../../lib/feedback";
+import { roomRequest } from "../../../lib/rooms";
 import { isCategory, type Category } from "./catalog";
 
 function payload(category: Category, form: FormData) {
@@ -31,13 +32,13 @@ export async function updateCatalog(
   category: Category,
   id: number | null,
   form: FormData | null,
-) {
+): Promise<Feedback> {
   if (
     !isCategory(category) ||
     (id !== null && (!Number.isSafeInteger(id) || id < 1)) ||
     (!id && !form)
   ) {
-    return "Invalid catalog selection.";
+    return { error: "Invalid catalog selection." };
   }
   const path = "/admin/rooms?tab=" + category;
   const token = await requireToken(path);
@@ -50,11 +51,34 @@ export async function updateCatalog(
     body: form ? JSON.stringify(payload(category, form)) : undefined,
   }).catch(() => null);
   if (!response)
-    return "Could not reach the catalog. Reload to check the latest changes.";
+    return {
+      error: "Could not reach the catalog. Reload to check the latest changes.",
+    };
   if (response.status === 401) redirect(authPageHref("/login", path));
-  if (!response.ok) return String(await apiMessage(response));
+  if (!response.ok) {
+    const result = await failure(
+      response,
+      [
+        "code",
+        "name",
+        "building",
+        "floor",
+        "capacity",
+        "room_type",
+        "equipment",
+        "description",
+      ],
+      "Could not update the catalog. Try again.",
+    );
+    if (form && response.status === 409 && result.error) {
+      return {
+        errors: { [category === "rooms" ? "code" : "name"]: result.error },
+      };
+    }
+    return result;
+  }
   revalidatePath("/admin/rooms");
   revalidatePath("/admin");
   revalidatePath("/rooms", "layout");
-  return null;
+  return {};
 }

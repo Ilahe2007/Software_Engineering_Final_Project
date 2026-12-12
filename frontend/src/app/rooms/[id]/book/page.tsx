@@ -1,3 +1,4 @@
+import {PageError} from "../../../../components/feedback";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
@@ -44,11 +45,9 @@ export default async function BookingPage({
     return (
       <>
         {back}
-        <p role="alert" className="mt-4">
-          {response
+        <PageError message={response
             ? await apiMessage(response)
-            : "Could not load room availability. Reload to try again."}
-        </p>
+            : "Could not load room availability. Reload to try again."}/>
       </>
     );
   const { room, free }: RoomDay = await response.json();
