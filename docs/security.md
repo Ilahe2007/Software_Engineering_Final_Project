@@ -26,7 +26,12 @@ become free; each cancellation goes to the audit log. The only admin cannot dele
 their account.
 
 The first admin is created on the server with `flask create-admin` (see README).
-Admins promote other users with `PATCH /api/v1/auth/users/<id>/role`.
+Admins promote other users with `PATCH /api/v1/auth/users/<id>/role`, and block or
+unblock them with `PATCH /api/v1/auth/users/<id>/active`. Blocking ends every session at
+once and cancels the user's bookings that have not started; each cancellation is audited
+with the admin as the actor. Unblocking lets the user log in again, but tokens issued
+before the block stay invalid. Admins cannot block themselves, and accounts deleted by
+their owners cannot be brought back.
 
 ## Threat model (STRIDE)
 
@@ -53,6 +58,8 @@ Admins promote other users with `PATCH /api/v1/auth/users/<id>/role`.
 | **E**levation of privilege | Register with `"role": "admin"` | `role` is not an allowed field; registration is always `student` | `test_register_cannot_choose_the_admin_role` |
 | Elevation of privilege | Student calls an admin endpoint | `@role_required("admin")`; the role is read from the database, not from the token | `test_create_room_needs_admin`, `test_student_cannot_change_roles` |
 | Denial of service | The only admin deletes their account and nobody can manage the system | Refused with 409 while no other active admin exists | `test_the_only_admin_cannot_delete_their_account` |
+| Spoofing | A compromised or abusive account keeps working until its tokens expire | An admin blocks it: every token is refused on the next request, and its future bookings are cancelled | `test_blocked_user_loses_every_session_and_cannot_log_in`, `test_old_tokens_stay_dead_after_unblocking` |
+| Information disclosure | A search with `%` or `_` matches far more users than asked for | LIKE wildcards in the search text are escaped; the list is admin only, paged, and `to_dict()` has no secrets | `test_search_wildcards_are_taken_literally`, `test_only_admins_can_list_users` |
 | Elevation of privilege | Keep admin rights after being demoted | Role change raises `token_version`; old tokens stop working | `test_admin_can_promote_a_student_to_teacher` |
 | Elevation of privilege | The old `X-User-Role: admin` development header | Removed completely | `test_the_old_dev_role_header_no_longer_gives_admin_rights` |
 

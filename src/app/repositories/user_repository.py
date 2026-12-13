@@ -10,6 +10,25 @@ class UserRepository:
     def get_by_email(self, email):
         return db.session.scalar(db.select(User).where(User.email == email.lower()))
 
+    def search(self, text=None, role=None, active=None, limit=50, offset=0):
+        """Users matching every given filter, oldest account first. Returns (total, page)."""
+        query = db.select(User)
+        if text:
+            # % and _ are wildcards in LIKE; escape them so they match themselves.
+            escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            pattern = f"%{escaped}%"
+            query = query.where(db.or_(
+                User.email.ilike(pattern, escape="\\"),
+                User.full_name.ilike(pattern, escape="\\"),
+            ))
+        if role:
+            query = query.where(User.role == role)
+        if active is not None:
+            query = query.where(User.is_active.is_(active))
+        total = db.session.scalar(db.select(db.func.count()).select_from(query.subquery()))
+        page = list(db.session.scalars(query.order_by(User.id).limit(limit).offset(offset)))
+        return total, page
+
     def count_active_admins(self):
         return db.session.scalar(
             db.select(db.func.count()).select_from(User).where(User.role == "admin", User.is_active.is_(True))

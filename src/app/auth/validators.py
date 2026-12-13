@@ -139,6 +139,34 @@ def validate_account_deletion(data):
     return password
 
 
+def parse_user_filters(args):
+    """Query string of the admin user list: q (part of the email or name), role, active (true/false)."""
+    errors = {}
+    text = (args.get("q") or "").strip() or None
+    if text is not None and len(text) > 100:
+        errors["q"] = "must be at most 100 characters"
+    role = (args.get("role") or "").strip() or None
+    if role is not None and role not in ROLES:
+        errors["role"] = f"must be one of: {', '.join(ROLES)}"
+    active = (args.get("active") or "").strip().lower() or None
+    if active is not None and active not in ("true", "false"):
+        errors["active"] = "must be true or false"
+    if errors:
+        raise ValidationError(errors)
+    return {"text": text, "role": role, "active": None if active is None else active == "true"}
+
+
+def validate_active_change(data):
+    errors = _require_object(data, {"is_active"})
+    is_active = data.get("is_active")
+    # Only a real JSON boolean: "false" as a string would be truthy in Python.
+    if not isinstance(is_active, bool):
+        errors["is_active"] = "must be true or false"
+    if errors:
+        raise ValidationError(errors)
+    return is_active
+
+
 def validate_role_change(data):
     errors = _require_object(data, {"role"})
     role = data.get("role")

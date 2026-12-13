@@ -1,12 +1,15 @@
-"""Register, log in, log out, change my password, delete my account, and change a user's role (admin)."""
+"""Register, log in, log out, change my password, delete my account; admins list, block and promote users."""
 from flask import current_app, jsonify, request
 
+from ..operations.validators import parse_page
 from . import bp
 from .decorators import current_user, login_required, role_required
 from .service import AuthService
 from .tokens import create_access_token
 from .validators import (
+    parse_user_filters,
     validate_account_deletion,
+    validate_active_change,
     validate_login,
     validate_password_change,
     validate_registration,
@@ -165,6 +168,58 @@ def change_password():
         config["LOCKOUT_MINUTES"],
     )
     return _token_response(user)
+
+
+@bp.get("/users")
+@role_required("admin")
+def list_users():
+    """List and search users (admin).
+    ---
+    tags: [Auth (admin)]
+    security: [{Bearer: []}]
+    parameters:
+      - {name: q, in: query, type: string, description: Part of the email or name}
+      - {name: role, in: query, type: string, enum: [student, teacher, admin]}
+      - {name: active, in: query, type: string, enum: ["true", "false"]}
+      - {name: limit, in: query, type: integer, default: 50}
+      - {name: offset, in: query, type: integer, default: 0}
+    responses:
+      200: {description: "Matching users, oldest account first, and the total count."}
+      400: {description: Invalid filter.}
+      403: {description: Only admins can list users.}
+    """
+    filters = parse_user_filters(request.args)
+    limit, offset = parse_page(request.args)
+    total, users = auth.list_users(filters["text"], filters["role"], filters["active"], limit, offset)
+    return jsonify(count=total, limit=limit, offset=offset, users=[user.to_dict() for user in users])
+
+
+@bp.patch("/users/<int:user_id>/active")
+@role_required("admin")
+def set_user_active(user_id):
+    """Block or unblock a user (admin).
+    ---
+    tags: [Auth (admin)]
+    security: [{Bearer: []}]
+    parameters:
+      - {name: user_id, in: path, type: integer, required: true}
+      - in: body
+        name: body
+        required: true
+        schema:
+          type: object
+          required: [is_active]
+          example: {is_active: false}
+    responses:
+      200: {description: "Done. Blocking ends every session of the user and cancels their bookings that have not started."}
+      400: {description: is_active is not true or false.}
+      403: {description: Only admins can block users.}
+      404: {description: No user with this id.}
+      409: {description: Admins cannot block themselves, and deleted accounts cannot be changed.}
+    """
+    active = validate_active_change(request.get_json(silent=True))
+    user, cancelled = auth.set_active(current_user(), user_id, active)
+    return jsonify(user=user.to_dict(), cancelled_bookings=len(cancelled))
 
 
 @bp.patch("/users/<int:user_id>/role")
