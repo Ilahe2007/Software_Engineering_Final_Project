@@ -86,6 +86,8 @@ their owners cannot be brought back.
 - **pip-audit**: known vulnerabilities in `requirements.txt`.
 - **pytest + coverage**: fails under 85 %.
 - **gitleaks**: committed passwords, keys and tokens, in the whole history.
+- **frontend**: eslint, TypeScript type check and a production build of `frontend/`, with
+  dependencies installed exactly from `package-lock.json` (`npm ci`).
 
 ## Known limits
 
