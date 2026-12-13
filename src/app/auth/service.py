@@ -1,4 +1,5 @@
-"""Registration, login with brute-force protection, logout, password and role changes, account deletion."""
+"""Registration, login with brute-force protection, logout, password and role changes,
+account deletion, and blocking users (admin)."""
 import secrets
 from datetime import datetime, timedelta
 
@@ -17,6 +18,7 @@ ACCOUNT_LOCKED = "Too many failed logins. Try again later."
 WRONG_CURRENT_PASSWORD = "The current password is incorrect."
 LAST_ADMIN = "The only admin cannot delete their account. Make another user admin first."
 DELETED_NAME = "Deleted user"
+DELETED_EMAIL_DOMAIN = "@deleted.invalid"
 
 # Checked when the email is unknown, so that answer takes as long as a real
 # password check. Otherwise response times would reveal which emails exist.
@@ -116,12 +118,8 @@ class AuthService:
         if user.role == "admin" and self._users.count_active_admins() <= 1:
             raise Conflict(LAST_ADMIN)
 
-        cancelled = self._bookings.future_confirmed_for_user(user.id, now)
-        for booking in cancelled:
-            booking.status = "cancelled"
-            booking.cancelled_at = now
-
-        user.email = f"deleted-user-{user.id}@deleted.invalid"
+        cancelled = self._cancel_future_bookings(user, now)
+        user.email = f"deleted-user-{user.id}{DELETED_EMAIL_DOMAIN}"
         user.full_name = DELETED_NAME
         # A random password nobody knows, so the account can never be logged into again.
         user.password_hash = generate_password_hash(secrets.token_urlsafe(32))
@@ -132,9 +130,60 @@ class AuthService:
         self._users.save()
         current_app.logger.warning("Account deleted: user_id=%s cancelled_bookings=%s", user.id, len(cancelled))
 
-        for booking in cancelled:
-            publish_booking_event("BookingCancelled", booking, user.id)
+        self._publish_cancellations(cancelled, user.id)
         return cancelled
+
+    def _cancel_future_bookings(self, user, now):
+        """Mark the user's bookings that have not started as cancelled. Saved by the caller's commit."""
+        cancelled = self._bookings.future_confirmed_for_user(user.id, now)
+        for booking in cancelled:
+            booking.status = "cancelled"
+            booking.cancelled_at = now
+        return cancelled
+
+    @staticmethod
+    def _publish_cancellations(bookings, actor_user_id):
+        for booking in bookings:
+            publish_booking_event("BookingCancelled", booking, actor_user_id)
+
+    def list_users(self, text, role, active, limit, offset):
+        return self._users.search(text, role, active, limit, offset)
+
+    def set_active(self, admin, user_id, active):
+        """Block (active=False) or unblock a user. Returns (user, cancelled bookings).
+
+        Blocking ends every session at once and cancels the user's bookings that have not
+        started, so the rooms do not stay taken. Unblocking lets the user log in again;
+        cancelled bookings stay cancelled.
+        """
+        if user_id == admin.id:
+            # Stops an admin from locking themselves out by accident.
+            raise Conflict("You cannot block or unblock yourself.")
+        user = self._users.get(user_id)
+        if user is None:
+            raise NotFound(f"User {user_id} not found.")
+        if user.email.endswith(DELETED_EMAIL_DOMAIN):
+            raise Conflict("This account was deleted by its owner and cannot be changed.")
+        if user.is_active == active:
+            return user, []
+
+        now = datetime.now()
+        cancelled = []
+        if active:
+            user.is_active = True
+            user.failed_login_count = 0
+            user.locked_until = None
+        else:
+            cancelled = self._cancel_future_bookings(user, now)
+            user.is_active = False
+            user.token_version += 1
+        self._users.save()
+        current_app.logger.warning(
+            "User %s: user_id=%s by admin_id=%s cancelled_bookings=%s",
+            "unblocked" if active else "blocked", user.id, admin.id, len(cancelled),
+        )
+        self._publish_cancellations(cancelled, admin.id)
+        return user, cancelled
 
     def logout(self, user):
         # Tokens are not stored, so they cannot be deleted. Raising the version

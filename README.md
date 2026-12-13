@@ -116,7 +116,9 @@ $env:APP_ENV="development"; flask --app run create-admin   # Windows PowerShell
 ```
 
 An admin can then change roles with `PATCH /api/v1/auth/users/<id>/role`
-(`student`, `teacher`, `admin`). Anyone logged in can change their own password
+(`student`, `teacher`, `admin`), list and search users with `GET /api/v1/auth/users`,
+and block or unblock a user with `PATCH /api/v1/auth/users/<id>/active` (`is_active`).
+Blocking ends the user's sessions and cancels their bookings that have not started. Anyone logged in can change their own password
 with `POST /api/v1/auth/password` (`current_password`, `new_password`); this logs
 out every other session. `DELETE /api/v1/auth/me` (`password`) deletes the
 account and cancels its bookings that have not started yet. `PATCH /api/v1/bookings/<id>`
