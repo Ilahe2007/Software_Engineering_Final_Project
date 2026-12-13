@@ -196,6 +196,16 @@ bandit -r src -q -ll
 pytest --cov=app
 ```
 
+For changes in `frontend/`:
+
+```bash
+cd frontend
+npm ci
+npm run lint
+npm run typecheck
+npm run build
+```
+
 CI runs the same checks, plus `pip-audit` and a secret scan, on every pull request.
 
 ## Running with Docker
