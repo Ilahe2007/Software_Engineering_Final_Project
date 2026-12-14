@@ -53,7 +53,7 @@ their owners cannot be brought back.
 | Information disclosure | Look at or change other users' bookings by changing the id (IDOR / BOLA) | Not the owner (and not admin) → 404, the same as "does not exist" | `test_cannot_cancel_someone_elses_booking`, `test_cannot_change_someone_elses_booking` |
 | Information disclosure | Tokens kept in browser or proxy caches | `Cache-Control: no-store` on every `/api/` response | `test_api_responses_carry_security_headers` |
 | **D**enial of service | Send a 10 MB password to make hashing slow | Passwords limited to 128 characters | `test_register_refuses_a_huge_password` |
-| Denial of service | Two people book the same room at the same moment | Room row locked (`SELECT ... FOR UPDATE`) and overlap rechecked inside one transaction | `test_room_is_locked_before_the_overlap_check` |
+| Denial of service | Two people book the same room at the same moment | Room row locked (`SELECT ... FOR UPDATE`) and overlap rechecked inside one transaction | `test_room_is_locked_before_the_overlap_check`, `test_only_one_of_two_simultaneous_bookings_is_confirmed` (real PostgreSQL in CI) |
 | Tampering | Move a booking onto a taken slot, or past the checks, by changing it instead of creating it | A change goes through the same chain of checks and room lock as a new booking; only the booking's own old slot is ignored | `test_cannot_move_onto_someone_elses_booking`, `test_the_new_version_passes_the_same_checks_as_a_new_booking` |
 | **E**levation of privilege | Register with `"role": "admin"` | `role` is not an allowed field; registration is always `student` | `test_register_cannot_choose_the_admin_role` |
 | Elevation of privilege | Student calls an admin endpoint | `@role_required("admin")`; the role is read from the database, not from the token | `test_create_room_needs_admin`, `test_student_cannot_change_roles` |
@@ -91,8 +91,10 @@ their owners cannot be brought back.
 
 - **Locked accounts answer 429**, so someone who triggers the lock learns that the email
   exists. Accepted: the alternative (a silent 401) would confuse real users.
-- **The row lock only works on PostgreSQL.** SQLite (development and tests) ignores
-  `FOR UPDATE`. A real two-thread race test needs the PostgreSQL from Part C's `docker-compose.yml`.
+- **The row lock only works on PostgreSQL.** SQLite (development and most tests) ignores
+  `FOR UPDATE`. The race itself is tested on a real PostgreSQL in CI
+  (`tests/test_booking_race_postgres.py`), next to a control test that shows the double
+  booking happening once the lock is removed.
 - **There is no refresh token.** After `JWT_ACCESS_MINUTES` the user logs in again.
 - **No per-IP rate limit.** The lockout is per account; a rate limiter (e.g. Flask-Limiter)
   would also slow down guessing many accounts with one password.

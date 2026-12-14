@@ -22,6 +22,22 @@ jobs:
     name: Lint, security scan, tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # A real PostgreSQL for the double-booking race tests (tests/test_booking_race_postgres.py).
+    # SQLite, used by the other tests, ignores the SELECT ... FOR UPDATE room lock.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres  # throwaway CI database, never reachable outside the job
+          POSTGRES_DB: booking_tests
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
 
@@ -46,6 +62,8 @@ jobs:
         run: pip-audit -r requirements.txt
 
       - name: Tests with coverage
+        env:
+          TEST_POSTGRES_URL: postgresql://postgres:postgres@localhost:5432/booking_tests
         run: pytest --cov=app --cov-report=term-missing --cov-report=xml --cov-fail-under=85
 
       - name: Coverage summary
