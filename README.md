@@ -316,3 +316,41 @@ Sample results from five runs per dataset on Windows with Python 3.11.9:
 | 100 | 20 | 64 | 36 | 0.003091 | 0.003166 |
 | 200 | 35 | 135 | 65 | 0.012869 | 0.018531 |
 | 300 | 50 | 234 | 66 | 0.034967 | 0.057738 |
+
+## Benchmark bookings
+
+The project targets booking validation and persistence under 500 ms. From the
+repository root, with the project dependencies installed, run:
+
+```bash
+python -B src/benchmark_bookings.py --seed 42 --requests 50
+python -B src/benchmark_bookings.py --database-url postgresql://user:pass@localhost:5432/scratch
+```
+
+Each timed request is a full `POST /api/v1/bookings`: token check, validation,
+room lock, the chain of checks, the insert and commit, and the notification and
+audit listeners. Building the dataset and logging in are outside the timed
+interval. Some requests hit an existing booking and are rejected with 409; they
+are timed too. A case meets the target when its slowest request takes less than
+500 ms. `--database-url` drops and recreates every table in that database, so
+point it only at a scratch database.
+
+Sample results, 50 requests per case, on Windows with Python 3.12.13:
+
+| Database | Rooms | Existing bookings | Median (ms) | P95 (ms) | Max (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SQLite (in memory) | 10 | 200 | 10.61 | 13.97 | 29.70 |
+| SQLite (in memory) | 30 | 1000 | 10.46 | 14.24 | 20.94 |
+| SQLite (in memory) | 50 | 3000 | 9.66 | 14.26 | 84.84 |
+| PostgreSQL 16 (local) | 10 | 200 | 14.32 | 21.47 | 93.53 |
+| PostgreSQL 16 (local) | 30 | 1000 | 12.55 | 22.56 | 80.34 |
+| PostgreSQL 16 (local) | 50 | 3000 | 13.14 | 27.73 | 64.34 |
+
+## Double-booking race test
+
+`tests/test_booking_race_postgres.py` sends two bookings for the same room and
+time at the same moment against a real PostgreSQL and checks that exactly one is
+confirmed and the second waited for the room lock. A control test removes the
+lock and shows that the same race then books the room twice. CI runs both with a
+PostgreSQL service; locally they are skipped unless `TEST_POSTGRES_URL` points to
+a scratch PostgreSQL database (its tables are dropped).
