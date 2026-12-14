@@ -130,8 +130,7 @@ class OverlapCheck(BookingCheck):
 def build_booking_chain(bookings, opening_hour, closing_hour):
     first = TimeRangeCheck(opening_hour, closing_hour)
     (
-        first.set_next(CapacityCheck())
-        .set_next(RoomTypeCheck())
+        first.set_next(RoomTypeCheck())
         .set_next(EquipmentCheck())
         .set_next(OverlapCheck(bookings))
     )
