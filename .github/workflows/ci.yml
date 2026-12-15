@@ -91,9 +91,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Node 24 ships npm 11, the version package-lock.json was written with;
+      # npm 10 (Node 22) reads the lock file differently and `npm ci` refuses it.
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "24"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
