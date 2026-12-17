@@ -1,6 +1,7 @@
 # PW#4 Continuous Integration: every push to main and every pull request into main
-# is linted, scanned for security problems and tested. A red job blocks the merge
-# once "Require status checks to pass" is ticked in the branch ruleset.
+# is linted, scanned for security problems and tested; the frontend is linted,
+# type-checked and built. Branch protection on main lists the required jobs,
+# so a red required job blocks the merge.
 name: CI
 
 on:
@@ -77,6 +78,38 @@ jobs:
           name: coverage-report
           path: coverage.xml
           if-no-files-found: ignore
+
+  frontend:
+    name: Frontend lint, types, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      # Node 24 ships npm 11, the version package-lock.json was written with;
+      # npm 10 (Node 22) reads the lock file differently and `npm ci` refuses it.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies (exact versions from package-lock.json)
+        run: npm ci --no-audit --no-fund
+
+      - name: Lint (eslint)
+        run: npm run lint
+
+      - name: Type check (tsc)
+        run: npm run typecheck
+
+      - name: Production build
+        run: npm run build
 
   secrets:
     name: Secret scan (gitleaks)
