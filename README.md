@@ -244,14 +244,14 @@ binds `DATABASE_URL` to the database's private connection string. Render builds
 the Docker image from Git and waits for GitHub checks before automatic deploys.
 
 1. After the first deploy, open `https://<render-host>/health` and verify HTTP
-   `200` with `{"status":"ok","database":"ok"}`. The app creates any missing tables
-   on startup. If an admin is needed, run `flask --app run create-admin` from the
+   `200` with `{"status":"ok","database":"ok"}`. Pending migrations are applied automatically before Gunicorn starts.
+   If an admin is needed, run `flask --app run create-admin` from the
    Render service shell.
-2. Register a disposable student account through `/docs/`. Log in and note
+3. Register a disposable student account through `/docs/`. Log in and note
    the account ID from `GET /api/v1/auth/me`. Redeploy the API, verify
    `/health` again, and sign in with the same credentials. Confirm the account ID
    matches, then delete the test account. Record the URL and deploy revisions.
-3. Add the team hostname under **Settings → Custom Domains**. Apply the DNS
+4. Add the team hostname under **Settings → Custom Domains**. Apply the DNS
    record shown by Render and verify the domain in the dashboard. Once Render
    issues the TLS certificate, verify `https://<team-host>/health` returns
    `200` and HTTP redirects to HTTPS.
