@@ -4,6 +4,7 @@ from flask import current_app, jsonify, request
 from ..operations.validators import parse_page
 from . import bp
 from .decorators import current_user, login_required, role_required
+from .rate_limit import rate_limited
 from .service import AuthService
 from .tokens import create_access_token
 from .validators import (
@@ -31,6 +32,7 @@ def _token_response(user):
 
 
 @bp.post("/register")
+@rate_limited("register")
 def register():
     """Create a student account.
     ---
@@ -47,6 +49,7 @@ def register():
       201: {description: Account created. The role is always "student".}
       400: {description: Invalid data, weak password, or a field that is not allowed (e.g. role).}
       409: {description: An account with this email already exists.}
+      429: {description: Too many registrations from this IP; see the Retry-After header.}
     """
     data = validate_registration(request.get_json(silent=True))
     user = auth.register(data["email"], data["password"], data["full_name"])
@@ -54,6 +57,7 @@ def register():
 
 
 @bp.post("/login")
+@rate_limited("login")
 def login():
     """Log in and get an access token.
     ---
@@ -69,7 +73,7 @@ def login():
     responses:
       200: {description: "The token. Send it as 'Authorization: Bearer <access_token>'."}
       401: {description: Wrong email or password (the same answer for both).}
-      429: {description: Too many failed logins; the account is locked for a while.}
+      429: {description: "Too many failed logins (the account is locked for a while), or too many attempts from this IP (see Retry-After)."}
     """
     email, password = validate_login(request.get_json(silent=True))
     config = current_app.config
@@ -136,6 +140,7 @@ def logout():
 
 
 @bp.post("/password")
+@rate_limited("password")
 @login_required
 def change_password():
     """Change my password. Every other session ends; this response carries a new token.
@@ -155,7 +160,7 @@ def change_password():
       400: {description: The new password is weak, the same as the current one, or a field is missing or not allowed.}
       401: {description: Not logged in.}
       403: {description: The current password is incorrect.}
-      429: {description: Too many wrong passwords; the account is locked for a while.}
+      429: {description: "Too many wrong passwords (the account is locked for a while), or too many attempts from this IP (see Retry-After)."}
     """
     user = current_user()
     current_password, new_password = validate_password_change(request.get_json(silent=True), user.email)

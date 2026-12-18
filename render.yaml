@@ -10,6 +10,9 @@ services:
     envVars:
       - key: APP_ENV
         value: production
+      # Render's proxy appends the caller's IP to X-Forwarded-For; the per-IP login limits count that one.
+      - key: TRUSTED_PROXY_HOPS
+        value: "1"
       - key: SECRET_KEY
         generateValue: true
       - key: DATABASE_URL
