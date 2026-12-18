@@ -244,9 +244,9 @@ binds `DATABASE_URL` to the database's private connection string. Render builds
 the Docker image from Git and waits for GitHub checks before automatic deploys.
 
 1. After the first deploy, open `https://<render-host>/health` and verify HTTP
-   `200` with `{"status":"ok","database":"ok"}`. The app creates any missing tables
-   on startup. If an admin is needed, run `flask --app run create-admin` from the
-   Render service shell.
+   `200` with `{"status":"ok","database":"ok"}`. Pending migrations are applied
+   automatically before Gunicorn starts. If an admin is needed, run
+   `flask --app run create-admin` from the Render service shell.
 2. Register a disposable student account through `/docs/`. Log in and note
    the account ID from `GET /api/v1/auth/me`. Redeploy the API, verify
    `/health` again, and sign in with the same credentials. Confirm the account ID
@@ -355,6 +355,36 @@ Sample results, 50 requests per case, on Windows with Python 3.12.13:
 | PostgreSQL 16 (local) | 10 | 200 | 14.32 | 21.47 | 93.53 |
 | PostgreSQL 16 (local) | 30 | 1000 | 12.55 | 22.56 | 80.34 |
 | PostgreSQL 16 (local) | 50 | 3000 | 13.14 | 27.73 | 64.34 |
+
+## Benchmark availability
+
+The project targets the room availability query under 300 ms on seeded demo
+data. From the repository root, with the project dependencies installed, run:
+
+```bash
+python -B src/benchmark_availability.py --seed 42 --requests 50
+python -B src/benchmark_availability.py --database-url postgresql://user:pass@localhost:5432/scratch
+```
+
+Each timed request is a full `GET /api/v1/availability`: query validation, room
+filters, the availability Facade combining published activities and confirmed
+bookings, slot computation inside opening hours, and JSON serialisation. Both
+forms are timed: the day view (`?date=`) and the free-rooms window
+(`?start=&end=`). Building the dataset is outside the timed interval. A case
+meets the target when its slowest request takes less than 300 ms.
+`--database-url` drops and recreates every table in that database, so point it
+only at a scratch database.
+
+Sample results, 50 requests per form per case, on Linux with Python 3.12:
+
+| Database | Rooms | Activities | Bookings | Form | Median (ms) | P95 (ms) | Max (ms) |
+| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: |
+| SQLite (in memory) | 10 | 300 | 200 | day | 11.03 | 38.71 | 89.94 |
+| SQLite (in memory) | 10 | 300 | 200 | window | 8.89 | 30.81 | 32.98 |
+| SQLite (in memory) | 30 | 1500 | 1000 | day | 16.00 | 58.23 | 72.91 |
+| SQLite (in memory) | 30 | 1500 | 1000 | window | 11.58 | 43.32 | 47.27 |
+| SQLite (in memory) | 50 | 4000 | 3000 | day | 24.31 | 72.40 | 77.13 |
+| SQLite (in memory) | 50 | 4000 | 3000 | window | 14.81 | 55.27 | 64.29 |
 
 ## Double-booking race test
 
