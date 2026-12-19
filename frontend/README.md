@@ -17,6 +17,10 @@ npm run dev
 Open [Sign In](http://localhost:3000/login) or [Sign Up](http://localhost:3000/register).
 The Next.js server connects to Flask at `http://127.0.0.1:5000` by default. Set
 `FLASK_API_ORIGIN` in `.env.local` to point to a different Flask instance.
+In production also set `FLASK_PROXY_SECRET` to the same value as on the Flask API
+(at least 32 bytes). The server then passes each visitor's IP to Flask, so the
+per-IP login limits count visitors one by one instead of this server as a whole.
+`FLASK_API_ORIGIN` must use `https://` there, so the secret is not sent in clear text.
 
 To preserve a booking selection, pass the frontend destination as the `next`
 query parameter. For example, a room page can link to sign-in with
