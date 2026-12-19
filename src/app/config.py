@@ -37,6 +37,19 @@ class BaseConfig:
     # Brute-force protection: this many wrong passwords in a row lock the account for LOCKOUT_MINUTES.
     MAX_FAILED_LOGINS = int(os.environ.get("MAX_FAILED_LOGINS", 5))
     LOCKOUT_MINUTES = int(os.environ.get("LOCKOUT_MINUTES", 15))
+    # Per-IP limits as "attempts/seconds" (app/auth/rate_limit.py). These stop one IP
+    # from trying passwords across many accounts or creating accounts in bulk.
+    RATE_LIMIT_ENABLED = True
+    RATE_LIMITS = {
+        "login": os.environ.get("RATE_LIMIT_LOGIN", "10/60"),
+        "register": os.environ.get("RATE_LIMIT_REGISTER", "5/3600"),
+        "password": os.environ.get("RATE_LIMIT_PASSWORD", "5/900"),
+    }
+    # Shared with the frontend server, which sends the visitor's IP in X-Client-IP.
+    # Unset: the header is ignored and every caller is counted by its connection IP.
+    FLASK_PROXY_SECRET = os.environ.get("FLASK_PROXY_SECRET") or None
+    # How many proxies in front of the app add to X-Forwarded-For (Render: 1). 0 = use the connection IP.
+    TRUSTED_PROXY_HOPS = int(os.environ.get("TRUSTED_PROXY_HOPS", 0))
 
     SWAGGER = {
         "title": "University Room Management API",
@@ -63,6 +76,10 @@ class TestingConfig(BaseConfig):
     AUTO_CREATE_TABLES = True
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
     SECRET_KEY = "testing-only-secret-key-at-least-32-bytes"  # nosec B105
+    # Many tests log in over and over from 127.0.0.1; tests/test_rate_limit.py switches it on.
+    RATE_LIMIT_ENABLED = False
+    FLASK_PROXY_SECRET = None
+    TRUSTED_PROXY_HOPS = 0
 
 
 class ProductionConfig(BaseConfig):

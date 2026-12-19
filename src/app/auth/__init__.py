@@ -12,9 +12,11 @@ bp = Blueprint("auth", __name__)
 def init_app(app):
     """Things that belong to the whole app, not only to the /auth endpoints."""
     from .cli import create_admin_command
+    from .rate_limit import init_rate_limiter
     from .security_headers import register_security_headers
 
     register_security_headers(app)
+    init_rate_limiter(app)
     app.cli.add_command(create_admin_command)
 
 
