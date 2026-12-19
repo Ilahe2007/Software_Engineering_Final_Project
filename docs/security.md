@@ -38,6 +38,7 @@ their owners cannot be brought back.
 | Threat | Example attack | Protection | Test |
 |---|---|---|---|
 | **S**poofing | Guess a password by trying many | Account locked for 15 min after 5 wrong passwords in a row (429) | `test_account_is_locked_after_too_many_wrong_passwords` |
+| Spoofing | Try one common password against many accounts, or create accounts in bulk | Per-IP limits on `/login`, `/register` and `/password` (429 with `Retry-After`); behind the website the visitor's IP is used only with the shared `X-Proxy-Secret` | `test_the_fourth_login_from_one_ip_gets_429_with_retry_after`, `test_a_wrong_proxy_secret_cannot_pick_the_counted_ip` |
 | Spoofing | Find out which emails have an account | Same 401 message for unknown email and wrong password; a dummy hash check keeps the response time the same | `test_wrong_password_and_unknown_email_get_the_same_answer` |
 | Spoofing | Forge a token | HS256 signature, key ≥ 32 bytes enforced in production | `test_token_signed_with_another_key_is_refused`, `test_production_refuses_a_short_secret_key` |
 | Spoofing | Token with `"alg": "none"` (no signature) | Algorithm list fixed to `HS256` when decoding | `test_unsigned_alg_none_token_is_refused` |
@@ -98,5 +99,17 @@ their owners cannot be brought back.
   (`tests/test_booking_race_postgres.py`), next to a control test that shows the double
   booking happening once the lock is removed.
 - **There is no refresh token.** After `JWT_ACCESS_MINUTES` the user logs in again.
-- **No per-IP rate limit.** The lockout is per account; a rate limiter (e.g. Flask-Limiter)
-  would also slow down guessing many accounts with one password.
+- **The per-IP counters live in the app's memory.** They are correct with the single
+  gunicorn worker process in the Dockerfile, are reset by a restart, and would be kept
+  separately by each process if more workers were added (a shared store such as Redis
+  would be needed then).
+- **The visitor's IP from the website relies on the hosting proxy.** The frontend server
+  reads `x-real-ip` or the last `x-forwarded-for` entry, which the proxy sets. Its calls to
+  the API must use `https://`, so `FLASK_PROXY_SECRET` is never sent in clear text. A leaked
+  secret only lets someone choose which IP is counted; it gives no access to data.
+- **On Render the caller's IP comes from `X-Forwarded-For`.** With `TRUSTED_PROXY_HOPS=1`
+  only the last entry, added by Render's proxy, is used; entries a client sends itself are
+  ignored. If Render ever added a second proxy hop, callers would share counters until the
+  value is raised.
+- **Users behind one shared IP** (for example the university network) share one counter.
+  The login limit is set high enough (10 per minute) for normal use.

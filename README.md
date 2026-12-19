@@ -37,6 +37,9 @@ by accident.
 | `DATABASE_URL` | SQLite file in development | PostgreSQL URL, **required** in production |
 | `SECRET_KEY` | development value | **Required** in production |
 | `OPENING_HOUR` / `CLOSING_HOUR` | `8` / `20` | Hours when rooms can be used |
+| `RATE_LIMIT_LOGIN` / `RATE_LIMIT_REGISTER` / `RATE_LIMIT_PASSWORD` | `10/60` / `5/3600` / `5/900` | Attempts per IP per seconds; more answer 429 with `Retry-After` |
+| `TRUSTED_PROXY_HOPS` | `0` (`1` in `render.yaml`) | Proxies in front of the API that append to `X-Forwarded-For`; the last one's entry is taken as the caller's IP |
+| `FLASK_PROXY_SECRET` | not set | Shared with the frontend server (at least 32 bytes) so it can pass on the visitor's IP; set the same value on both services |
 | `PORT` | `5000` | Set by Render |
 
 ## Rooms
