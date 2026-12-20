@@ -10,7 +10,7 @@ on:
   pull_request:
     branches: [main]
 
-# Checks have read access. The publishing job grants package write access explicitly.
+# CI only needs read access. CD handles publishing after a successful main push.
 permissions:
   contents: read
 
@@ -30,7 +30,7 @@ jobs:
         image: postgres:16
         env:
           POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres  # throwaway CI database, never reachable outside the job
+          POSTGRES_PASSWORD: postgres # throwaway CI database, never reachable outside the job
           POSTGRES_DB: booking_tests
         ports:
           - 5432:5432
@@ -118,45 +118,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0  # scan the whole history, not only the last commit
+          fetch-depth: 0 # scan the whole history, not only the last commit
 
       - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  publish:
-    name: Publish API image to GHCR
-    needs: [test, secrets]
-    if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-      packages: write
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-
-      - name: Build image with commit and latest tags
-        run: |
-          image="ghcr.io/${GITHUB_REPOSITORY,,}"
-          docker build \
-            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            --tag "$image:$GITHUB_SHA" \
-            --tag "$image:latest" .
-          echo "IMAGE_NAME=$image" >> "$GITHUB_ENV"
-
-      - name: Log in to GHCR
-        env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-
-      - name: Push both tags
-        run: |
-          docker push "$IMAGE_NAME:$GITHUB_SHA"
-          docker push "$IMAGE_NAME:latest"

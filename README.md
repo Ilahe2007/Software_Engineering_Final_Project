@@ -31,41 +31,41 @@ by accident.
 
 ### Configuration
 
-| Variable | Default | Meaning |
-|----------|---------|---------|
-| `APP_ENV` | `production` | `development`, `testing` or `production` |
-| `DATABASE_URL` | SQLite file in development | PostgreSQL URL, **required** in production |
-| `SECRET_KEY` | development value | **Required** in production |
-| `OPENING_HOUR` / `CLOSING_HOUR` | `8` / `20` | Hours when rooms can be used |
-| `RATE_LIMIT_LOGIN` / `RATE_LIMIT_REGISTER` / `RATE_LIMIT_PASSWORD` | `10/60` / `5/3600` / `5/900` | Attempts per IP per seconds; more answer 429 with `Retry-After` |
-| `TRUSTED_PROXY_HOPS` | `0` (`1` in `render.yaml`) | Proxies in front of the API that append to `X-Forwarded-For`; the last one's entry is taken as the caller's IP |
-| `FLASK_PROXY_SECRET` | not set | Shared with the frontend server (at least 32 bytes) so it can pass on the visitor's IP; set the same value on both services |
-| `PORT` | `5000` | Set by Render |
+| Variable                                                           | Default                      | Meaning                                                                                                                     |
+| ------------------------------------------------------------------ | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `APP_ENV`                                                          | `production`                 | `development`, `testing` or `production`                                                                                    |
+| `DATABASE_URL`                                                     | SQLite file in development   | PostgreSQL URL, **required** in production                                                                                  |
+| `SECRET_KEY`                                                       | development value            | **Required** in production                                                                                                  |
+| `OPENING_HOUR` / `CLOSING_HOUR`                                    | `8` / `20`                   | Hours when rooms can be used                                                                                                |
+| `RATE_LIMIT_LOGIN` / `RATE_LIMIT_REGISTER` / `RATE_LIMIT_PASSWORD` | `10/60` / `5/3600` / `5/900` | Attempts per IP per seconds; more answer 429 with `Retry-After`                                                             |
+| `TRUSTED_PROXY_HOPS`                                               | `0` (`1` in `render.yaml`)   | Proxies in front of the API that append to `X-Forwarded-For`; the last one's entry is taken as the caller's IP              |
+| `FLASK_PROXY_SECRET`                                               | not set                      | Shared with the frontend server (at least 32 bytes) so it can pass on the visitor's IP; set the same value on both services |
+| `PORT`                                                             | `5000`                       | Set by Render                                                                                                               |
 
 ## Rooms
 
 Everyone can browse rooms; only admins can change them. All paths start with `/api/v1`.
 
-| Method | Path | Who | What |
-|--------|------|-----|------|
-| GET | `/rooms` | everyone | List active rooms, with optional filters |
-| GET | `/rooms/{id}` | everyone | One room |
-| POST | `/rooms` | admin | Create a room |
-| PATCH | `/rooms/{id}` | admin | Change some fields of a room |
-| DELETE | `/rooms/{id}` | admin | Deactivate a room (kept for booking history) |
-| GET · POST | `/room-types` | everyone · admin | List or create room types |
-| PATCH · DELETE | `/room-types/{id}` | admin | Rename or delete a room type |
-| GET · POST | `/equipment` | everyone · admin | List or create equipment |
-| PATCH · DELETE | `/equipment/{id}` | admin | Rename or delete equipment |
+| Method         | Path               | Who              | What                                         |
+| -------------- | ------------------ | ---------------- | -------------------------------------------- |
+| GET            | `/rooms`           | everyone         | List active rooms, with optional filters     |
+| GET            | `/rooms/{id}`      | everyone         | One room                                     |
+| POST           | `/rooms`           | admin            | Create a room                                |
+| PATCH          | `/rooms/{id}`      | admin            | Change some fields of a room                 |
+| DELETE         | `/rooms/{id}`      | admin            | Deactivate a room (kept for booking history) |
+| GET · POST     | `/room-types`      | everyone · admin | List or create room types                    |
+| PATCH · DELETE | `/room-types/{id}` | admin            | Rename or delete a room type                 |
+| GET · POST     | `/equipment`       | everyone · admin | List or create equipment                     |
+| PATCH · DELETE | `/equipment/{id}`  | admin            | Rename or delete equipment                   |
 
 **Filters for `GET /rooms`** (they can be combined, upper/lower case does not matter):
 
-| Filter | Example | Meaning |
-|--------|---------|---------|
-| `building` | `building=B` | Rooms in building B |
-| `min_capacity` | `min_capacity=30` | At least 30 seats |
-| `room_type` | `room_type=lab` | Only labs |
-| `equipment` | `equipment=projector,computers` | Rooms that have **all** of these |
+| Filter         | Example                         | Meaning                          |
+| -------------- | ------------------------------- | -------------------------------- |
+| `building`     | `building=B`                    | Rooms in building B              |
+| `min_capacity` | `min_capacity=30`               | At least 30 seats                |
+| `room_type`    | `room_type=lab`                 | Only labs                        |
+| `equipment`    | `equipment=projector,computers` | Rooms that have **all** of these |
 
 A room type or a piece of equipment cannot be deleted while a room still uses it.
 
@@ -73,11 +73,11 @@ A room type or a piece of equipment cannot be deleted while a room still uses it
 
 Shows when rooms are busy and when they are free, inside opening hours (08:00–20:00).
 
-| Method | Path | What |
-|--------|------|------|
-| GET | `/availability?date=2026-12-01` | Busy and free times of every room that day |
-| GET | `/availability?start=2026-12-01T10:00&end=2026-12-01T12:00` | Rooms free for the whole window |
-| GET | `/rooms/{id}/availability?date=2026-12-01` | One room's day |
+| Method | Path                                                        | What                                       |
+| ------ | ----------------------------------------------------------- | ------------------------------------------ |
+| GET    | `/availability?date=2026-12-01`                             | Busy and free times of every room that day |
+| GET    | `/availability?start=2026-12-01T10:00&end=2026-12-01T12:00` | Rooms free for the whole window            |
+| GET    | `/rooms/{id}/availability?date=2026-12-01`                  | One room's day                             |
 
 The room filters above work here too, e.g. `&building=B&equipment=projector`.
 Times are local university time without a timezone. A time range includes its
@@ -98,11 +98,11 @@ of `BusySlot`. Code that needs a yes/no answer, such as a booking check, can cal
 
 ## Design patterns (rooms & core app)
 
-| Pattern | Where | Why |
-|---------|-------|-----|
-| **Factory** | `create_app(config_name)` in `src/app/__init__.py` | One function builds the app with the settings for development, tests or production |
-| **Facade** | `AvailabilityService` in `src/app/availability/service.py` | Callers ask simple questions (“is this room free?”) without knowing how lectures, exams and bookings are combined |
-| **Repository** | `RoomRepository` in `src/app/repositories/room_repository.py` | All room queries live in one class; routes never build queries |
+| Pattern        | Where                                                         | Why                                                                                                               |
+| -------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| **Factory**    | `create_app(config_name)` in `src/app/__init__.py`            | One function builds the app with the settings for development, tests or production                                |
+| **Facade**     | `AvailabilityService` in `src/app/availability/service.py`    | Callers ask simple questions (“is this room free?”) without knowing how lectures, exams and bookings are combined |
+| **Repository** | `RoomRepository` in `src/app/repositories/room_repository.py` | All room queries live in one class; routes never build queries                                                    |
 
 ## Logging in
 
@@ -131,11 +131,11 @@ for how login, roles and bookings are protected.
 
 ## Notifications and operations
 
-| Method | Path | Who | What |
-|--------|------|-----|------|
-| GET | `/api/v1/notifications/me` | Signed-in user | Notifications for their bookings and published schedules affecting them |
-| GET | `/api/v1/admin/audit-log` | Admin | Booking and schedule publication events, with their actor and event time |
-| GET | `/api/v1/admin/stats?date=2026-12-01` | Admin | Busy and free minutes and utilization percentage for each active room |
+| Method | Path                                  | Who            | What                                                                     |
+| ------ | ------------------------------------- | -------------- | ------------------------------------------------------------------------ |
+| GET    | `/api/v1/notifications/me`            | Signed-in user | Notifications for their bookings and published schedules affecting them  |
+| GET    | `/api/v1/admin/audit-log`             | Admin          | Booking and schedule publication events, with their actor and event time |
+| GET    | `/api/v1/admin/stats?date=2026-12-01` | Admin          | Busy and free minutes and utilization percentage for each active room    |
 
 Notifications and audit records are sorted newest first. Both endpoints accept
 `limit` (1–100, default 50) and `offset` (default 0).
@@ -187,10 +187,10 @@ or fetch a single record with `GET /api/v1/admin/activities/<id>`.
 
 ### Design patterns (database & import)
 
-| Pattern | Where | Why |
-|---------|-------|-----|
-| **Repository** | `ActivityRepository` in `src/app/repositories/activity_repository.py` | Keeps all activity queries and idempotent upserts out of routes and services |
-| **Adapter** | `UniversityDataProvider`, `CsvActivityAdapter`, `JsonActivityAdapter` in `src/app/imports/` | Converts external CSV and JSON files into the same `ImportedActivity` schema |
+| Pattern        | Where                                                                                       | Why                                                                          |
+| -------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| **Repository** | `ActivityRepository` in `src/app/repositories/activity_repository.py`                       | Keeps all activity queries and idempotent upserts out of routes and services |
+| **Adapter**    | `UniversityDataProvider`, `CsvActivityAdapter`, `JsonActivityAdapter` in `src/app/imports/` | Converts external CSV and JSON files into the same `ImportedActivity` schema |
 
 ## Checks before a pull request
 
@@ -228,14 +228,16 @@ To customise settings locally, copy `.env.example` to `.env` and edit the values
 
 ### Published API images (PW6)
 
-When `main` is updated and the CI tests and secret scan pass, GitHub Actions
-builds the API image from the root `Dockerfile` and publishes it to
+After a push or merge to `main`, `.github/workflows/ci.yml` runs the backend,
+frontend and secret checks. Once all checks pass, `.github/workflows/cd.yml`
+builds the API image from the tested commit's root `Dockerfile` and publishes it to
 `ghcr.io/ilahe2007/software_engineering_final_project`. Each successful run
 pushes the full commit SHA tag and then updates `latest`. The commit SHA tag
 lets you select the image for a specific revision.
 
-To verify a release, check the **Publish API image to GHCR** job for that commit
-in GitHub Actions and confirm both tags on the repository's package page.
+To verify a release, open **Actions → CD → Publish API image to GHCR**
+and confirm both tags on the repository's package page. Pull requests, failed
+or cancelled CI runs and superseded commits skip publication.
 
 ## Render deployment (PW7)
 
@@ -324,11 +326,11 @@ when its slowest run takes less than two seconds.
 
 Sample results from five runs per dataset on Windows with Python 3.11.9:
 
-| Activities | Rooms | Assigned | Unassigned | Median (s) | Max (s) |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 100 | 20 | 64 | 36 | 0.003091 | 0.003166 |
-| 200 | 35 | 135 | 65 | 0.012869 | 0.018531 |
-| 300 | 50 | 234 | 66 | 0.034967 | 0.057738 |
+| Activities | Rooms | Assigned | Unassigned | Median (s) |  Max (s) |
+| ---------: | ----: | -------: | ---------: | ---------: | -------: |
+|        100 |    20 |       64 |         36 |   0.003091 | 0.003166 |
+|        200 |    35 |      135 |         65 |   0.012869 | 0.018531 |
+|        300 |    50 |      234 |         66 |   0.034967 | 0.057738 |
 
 ## Benchmark bookings
 
@@ -350,14 +352,14 @@ point it only at a scratch database.
 
 Sample results, 50 requests per case, on Windows with Python 3.12.13:
 
-| Database | Rooms | Existing bookings | Median (ms) | P95 (ms) | Max (ms) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| SQLite (in memory) | 10 | 200 | 10.61 | 13.97 | 29.70 |
-| SQLite (in memory) | 30 | 1000 | 10.46 | 14.24 | 20.94 |
-| SQLite (in memory) | 50 | 3000 | 9.66 | 14.26 | 84.84 |
-| PostgreSQL 16 (local) | 10 | 200 | 14.32 | 21.47 | 93.53 |
-| PostgreSQL 16 (local) | 30 | 1000 | 12.55 | 22.56 | 80.34 |
-| PostgreSQL 16 (local) | 50 | 3000 | 13.14 | 27.73 | 64.34 |
+| Database              | Rooms | Existing bookings | Median (ms) | P95 (ms) | Max (ms) |
+| --------------------- | ----: | ----------------: | ----------: | -------: | -------: |
+| SQLite (in memory)    |    10 |               200 |       10.61 |    13.97 |    29.70 |
+| SQLite (in memory)    |    30 |              1000 |       10.46 |    14.24 |    20.94 |
+| SQLite (in memory)    |    50 |              3000 |        9.66 |    14.26 |    84.84 |
+| PostgreSQL 16 (local) |    10 |               200 |       14.32 |    21.47 |    93.53 |
+| PostgreSQL 16 (local) |    30 |              1000 |       12.55 |    22.56 |    80.34 |
+| PostgreSQL 16 (local) |    50 |              3000 |       13.14 |    27.73 |    64.34 |
 
 ## Benchmark availability
 
@@ -380,14 +382,14 @@ only at a scratch database.
 
 Sample results, 50 requests per form per case, on Linux with Python 3.12:
 
-| Database | Rooms | Activities | Bookings | Form | Median (ms) | P95 (ms) | Max (ms) |
-| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: |
-| SQLite (in memory) | 10 | 300 | 200 | day | 11.03 | 38.71 | 89.94 |
-| SQLite (in memory) | 10 | 300 | 200 | window | 8.89 | 30.81 | 32.98 |
-| SQLite (in memory) | 30 | 1500 | 1000 | day | 16.00 | 58.23 | 72.91 |
-| SQLite (in memory) | 30 | 1500 | 1000 | window | 11.58 | 43.32 | 47.27 |
-| SQLite (in memory) | 50 | 4000 | 3000 | day | 24.31 | 72.40 | 77.13 |
-| SQLite (in memory) | 50 | 4000 | 3000 | window | 14.81 | 55.27 | 64.29 |
+| Database           | Rooms | Activities | Bookings | Form   | Median (ms) | P95 (ms) | Max (ms) |
+| ------------------ | ----: | ---------: | -------: | ------ | ----------: | -------: | -------: |
+| SQLite (in memory) |    10 |        300 |      200 | day    |       11.03 |    38.71 |    89.94 |
+| SQLite (in memory) |    10 |        300 |      200 | window |        8.89 |    30.81 |    32.98 |
+| SQLite (in memory) |    30 |       1500 |     1000 | day    |       16.00 |    58.23 |    72.91 |
+| SQLite (in memory) |    30 |       1500 |     1000 | window |       11.58 |    43.32 |    47.27 |
+| SQLite (in memory) |    50 |       4000 |     3000 | day    |       24.31 |    72.40 |    77.13 |
+| SQLite (in memory) |    50 |       4000 |     3000 | window |       14.81 |    55.27 |    64.29 |
 
 ## Double-booking race test
 

@@ -1,0 +1,58 @@
+# PW#6 Continuous Delivery
+name: CD
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish API image to GHCR
+    # Only publish successful main pushes. Skip reruns of superseded commits.
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_sha == github.sha
+    concurrency:
+      group: cd-main
+      cancel-in-progress: true
+    env:
+      IMAGE_SHA: ${{ github.event.workflow_run.head_sha }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.IMAGE_SHA }}
+          persist-credentials: false
+
+      - name: Build image with commit and latest tags
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker build \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$IMAGE_SHA" \
+            --tag "$image:$IMAGE_SHA" \
+            --tag "$image:latest" .
+          echo "IMAGE_NAME=$image" >> "$GITHUB_ENV"
+
+      - name: Log in to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Push both tags
+        run: |
+          docker push "$IMAGE_NAME:$IMAGE_SHA"
+          docker push "$IMAGE_NAME:latest"
