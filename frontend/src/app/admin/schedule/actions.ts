@@ -85,6 +85,36 @@ export async function generateSchedule() {
   return { draft, codes, titles } as const;
 }
 
+export async function reassignRoom(id: number, activity: number, room: number) {
+  if (![id, activity, room].every((v) => Number.isSafeInteger(v) && v > 0))
+    return { error: "Choose a valid activity and room." } as const;
+  const token = await requireToken(path);
+  const response = await roomRequest(
+    `admin/schedule/${id}/assignments/${activity}`,
+    {
+      method: "PATCH",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ room_id: room }),
+    },
+  ).catch(() => null);
+  if (!response)
+    return {
+      error: "Could not confirm the room change. Generate a new draft.",
+      stale: true,
+    } as const;
+  if (response.status === 401) redirect(authPageHref("/login", path));
+  if (!response.ok)
+    return {
+      error: String(await apiMessage(response)),
+      stale: response.status === 404,
+    } as const;
+  const draft: Draft = await response.json();
+  return { draft } as const;
+}
+
 export async function publishSchedule(
   id: number,
   participants: Participants[],

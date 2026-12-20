@@ -13,6 +13,12 @@ def validate_schedule_id(schedule_id):
     return schedule_id
 
 
+def validate_room_change(body):
+    if not isinstance(body, dict) or not _is_valid_id(body.get("room_id")):
+        raise ValidationError({"room_id": "must be a positive integer"})
+    return body["room_id"]
+
+
 def validate_publish_body(body):
     body = body if isinstance(body, dict) else {}
     errors = {}

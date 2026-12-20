@@ -15,7 +15,7 @@ from werkzeug.serving import make_server
 
 from app import create_app
 from app.extensions import db
-from app.models import Equipment, Room, RoomType, ScheduleNotification, User
+from app.models import Activity, Equipment, Room, RoomType, ScheduleNotification, User
 
 FRONTEND = Path(__file__).resolve().parents[1]
 
@@ -63,6 +63,67 @@ def site():
         api.server_close()
 
 
+def sign_in(app, page, *, admin=False):
+    email = "reviewer@example.test"
+    password = secrets.token_urlsafe(24)
+    account = app.test_client().post("/api/v1/auth/register", json={
+        "email": email, "password": password, "full_name": "Demo Reviewer",
+    })
+    assert account.status_code == 201
+    if admin:
+        with app.app_context():
+            db.session.get(User, account.json["id"]).role = "admin"
+            db.session.commit()
+    page.goto("/login")
+    page.locator("input[name=email]").fill(email)
+    page.locator("input[name=password]").fill(password)
+    page.get_by_role("button", name="Sign in").click()
+    page.wait_for_url("**/rooms")
+
+
+def test_login_book_and_find_confirmed_booking(site):
+    app, page = site
+    sign_in(app, page)
+    day = (date.today() + timedelta(days=7)).isoformat()
+    page.goto(f"/rooms/1/book?date={day}&start=10:00&end=11:00")
+    page.locator("input[name=title]").fill("Robotics workshop")
+    page.locator("input[name=attendees]").fill("12")
+    page.get_by_role("button", name="Confirm booking").click()
+    page.locator("main").get_by_role("link", name="My Bookings").click()
+    page.wait_for_url("**/bookings")
+    page.reload()
+    booking = page.get_by_role("listitem").filter(has_text="Robotics workshop")
+    expect(booking).to_contain_text("B-201")
+    expect(booking).to_contain_text("10:00")
+    expect(booking).to_contain_text("confirmed", ignore_case=True)
+
+
+def test_admin_import_adjust_and_publish(site):
+    app, page = site
+    with app.app_context():
+        lab = db.session.get(Room, 1).room_type
+        db.session.add(Room(code="B-202", building="B", capacity=40, room_type=lab))
+        db.session.commit()
+    page.set_viewport_size({"width": 1280, "height": 900})
+    sign_in(app, page, admin=True)
+    page.goto("/admin/import")
+    page.locator("input[type=file]").set_input_files(FRONTEND / "public" / "sample-activities.csv")
+    page.get_by_role("button", name="Import activities").click()
+    page.get_by_text("Open Schedule").click()
+    page.get_by_role("button", name="Generate", exact=True).click()
+    room = page.get_by_label("Room for activity #1", exact=True)
+    expect(room).to_have_value("1")
+    room.select_option(label="B-202")
+    expect(page.get_by_text("Draft room changed to B-202")).to_be_visible()
+    expect(room).to_have_value("2")
+    page.get_by_role("button", name="Publish", exact=True).click()
+    page.get_by_role("button", name="Confirm publish").click()
+    expect(page.get_by_text("Schedule published", exact=True)).to_be_visible()
+    with app.app_context():
+        activities = db.session.query(Activity).order_by(Activity.id).all()
+        assert [(a.status, a.room_id) for a in activities] == [("published", 2), ("published", 1)]
+
+
 def test_feedback(site):
     app, page = site
     password, replacement = secrets.token_urlsafe(20), secrets.token_urlsafe(20)
@@ -80,7 +141,8 @@ def test_feedback(site):
         expect(page.locator(f'[data-toast="{kind}"]')).to_contain_text(message)
 
     def fits():
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        # The navigation underline moves on the next ResizeObserver callback.
+        page.wait_for_function("document.documentElement.scrollWidth <= innerWidth", timeout=1500)
 
     page.goto("/sign-in?next=%2Fprofile")
     page.wait_for_url("**/login?next=*")
@@ -112,10 +174,10 @@ def test_feedback(site):
     fill("attendees", "10")
     click("Confirm booking")
     notice("success", "Booking confirmed")
-    click("Menu")
+    click("Toggle navigation menu")
     expect(page.get_by_role("link", name="My account")).to_be_visible()
     page.keyboard.press("Escape")
-    expect(page.get_by_role("button", name="Menu")).to_be_focused()
+    expect(page.get_by_role("button", name="Toggle navigation menu")).to_be_focused()
     page.goto("/bookings")
     click("Reschedule")
     fill("end", day + "T09:30")
@@ -166,7 +228,7 @@ def test_feedback(site):
     page.wait_for_url("**/rooms")
     page.set_viewport_size({"width": 1280, "height": 900})
     nav = page.get_by_role("navigation", name="Main navigation")
-    expect(nav.get_by_role("button", name="Menu")).to_be_hidden()
+    expect(nav.get_by_role("button", name="Toggle navigation menu")).to_be_hidden()
     expect(nav.get_by_text("Admin", exact=True)).to_be_visible()
     assert nav.bounding_box()["height"] < 80
     filters = page.locator("summary")
@@ -232,11 +294,12 @@ def test_feedback(site):
     expect(drop).to_have_attribute("data-dragging", "true")
     drop.dispatch_event("drop", {"dataTransfer": transfer})
     transfer.dispose()
-    expect(drop).to_contain_text("drop.csv")
+    filename = page.get_by_text("drop.csv", exact=True)
+    expect(filename).to_be_visible()
     click("Remove file")
-    expect(drop).not_to_contain_text("drop.csv")
+    expect(filename).not_to_be_visible()
     click("Undo removal")
-    expect(drop).to_contain_text("drop.csv")
+    expect(filename).to_be_visible()
     mixed = sample.read_bytes().replace(b"lecture,30,", b"lecture,0,")
     file.set_input_files({"name": "mixed.csv", "mimeType": "text/csv", "buffer": mixed})
     click("Import activities")

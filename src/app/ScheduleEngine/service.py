@@ -70,7 +70,13 @@ class ScheduleService:
             raise Conflict("There are no draft activities to schedule.")
         rooms = [_room_record(room) for room in self.rooms.list_rooms()]
         result = self.strategy.allocate(activities, rooms, blocked_by_room=self._blocked(rooms, activities))
-        report = {
+        report = self._report(result)
+        draft = self.schedules.save_draft(report, {str(activity.id): _snapshot(activity) for activity in activities})
+        return {"schedule_id": draft.id, "status": draft.status, **draft.report}
+
+    @staticmethod
+    def _report(result):
+        return {
             "assignments": [
                 {"activity_id": activity_id, "room_id": room_id}
                 for activity_id, room_id in result.assignments.items()
@@ -79,8 +85,31 @@ class ScheduleService:
             "conflicts": [asdict(conflict) for conflict in result.conflicts],
             "runtime_seconds": result.runtime_seconds,
         }
-        draft = self.schedules.save_draft(report, {str(activity.id): _snapshot(activity) for activity in activities})
-        return {"schedule_id": draft.id, "status": draft.status, **draft.report}
+
+    def reassign(self, schedule_id, activity_id, room_id):
+        try:
+            draft = self._get_draft(schedule_id, lock=True)
+            if draft.status != "draft":
+                raise Conflict("Published schedules cannot be edited.")
+            if str(activity_id) not in draft.activity_snapshot:
+                raise NotFound("This activity is not in the draft.")
+            fixed = {item["activity_id"]: item["room_id"] for item in draft.report["assignments"]}
+            fixed[activity_id] = room_id
+            remaining = [i for i in draft.report["unassigned_activity_ids"] if i != activity_id]
+            rooms = self.rooms.list_rooms() if remaining else []
+            _, records, blocked = self._validate_assignments(fixed, draft.activity_snapshot, rooms)
+            # Preserve every other proposed room. A move can free space for an unresolved activity.
+            result = self.strategy.allocate(
+                [records[i] for i in remaining], [_room_record(room) for room in rooms], blocked_by_room=blocked,
+            )
+            result.assignments = {**fixed, **result.assignments}
+            draft.report = self._report(result)
+            response = {"schedule_id": draft.id, "status": draft.status, **draft.report}
+            self.schedules.commit()
+            return response
+        except Exception:
+            self.schedules.rollback()
+            raise
 
     def conflicts(self, schedule_id):
         draft = self._get_draft(schedule_id)
@@ -93,14 +122,18 @@ class ScheduleService:
 
     def publish(self, schedule_id, actor_id, activity_participants=None):
         try:
-            draft = self._get_draft(schedule_id)
+            draft = self._get_draft(schedule_id, lock=True)
             if draft.report["conflicts"]:
                 raise Conflict("Resolve the scheduling conflicts and generate a new draft before publishing.")
             if not self.schedules.claim_draft(schedule_id):
                 raise Conflict("This schedule has already been published.")
             assignments = draft.report["assignments"]
             recipient_user_ids = self._resolve_recipient_user_ids(assignments, activity_participants)
-            self._apply_assignments(assignments, draft.activity_snapshot)
+            fixed = {item["activity_id"]: item["room_id"] for item in assignments}
+            activities, _, _ = self._validate_assignments(fixed, draft.activity_snapshot)
+            for activity_id, room_id in fixed.items():
+                activities[activity_id].room_id = room_id
+                activities[activity_id].status = "published"
             self.schedules.commit()
         except Exception:
             self.schedules.rollback()
@@ -127,22 +160,22 @@ class ScheduleService:
             raise ValidationError(errors)
         return recipient_user_ids
 
-    def _get_draft(self, schedule_id):
-        draft = self.schedules.get_draft(schedule_id)
+    def _get_draft(self, schedule_id, *, lock=False):
+        draft = self.schedules.get_draft(schedule_id, lock=lock)
         if draft is None:
             raise NotFound(f"Schedule {schedule_id} not found.")
         return draft
 
-    def _apply_assignments(self, assignments, snapshot):
+    def _validate_assignments(self, fixed, snapshot, candidates=()):
         # Match the booking transaction's room locks before checking for new overlaps.
-        rooms = {}
-        for room_id in sorted({assignment["room_id"] for assignment in assignments}):
+        rooms = {room.id: _room_record(room) for room in candidates}
+        for room_id in sorted(set(fixed.values())):
             room = self.bookings.lock_room(room_id)
             if room is None or not room.is_active:
                 raise Conflict("A proposed room is no longer available. Generate a new draft.")
             rooms[room_id] = _room_record(room)
 
-        activity_ids = [assignment["activity_id"] for assignment in assignments]
+        activity_ids = [int(key) for key in snapshot]
         activities = self.schedules.draft_activities(activity_ids)
         by_id = {activity.id: activity for activity in activities}
         records = {activity.id: _activity_record(activity) for activity in activities}
@@ -150,11 +183,9 @@ class ScheduleService:
             raise Conflict("The scheduled activities have changed. Generate a new draft.")
 
         blocked = self._blocked(list(rooms.values()), list(records.values()))
-        for assignment in assignments:
-            activity_id, room_id = assignment["activity_id"], assignment["room_id"]
+        for activity_id, room_id in fixed.items():
             record = records[activity_id]
             if not self.strategy.allocate([record], [rooms[room_id]], blocked_by_room=blocked).assignments:
                 raise Conflict("A proposed room is no longer suitable or free. Generate a new draft.")
             blocked[room_id].append(record.interval)
-            by_id[activity_id].room_id = room_id
-            by_id[activity_id].status = "published"
+        return by_id, records, blocked
