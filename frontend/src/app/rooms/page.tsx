@@ -3,6 +3,7 @@ import { FieldError, PageError } from "../../components/feedback";
 import { FindRoomsButton, RoomResults } from "../../components/motion";
 import Link from "next/link";
 import {
+  catalogLabel,
   roomFilters,
   roomRequest,
   type Query,
@@ -113,8 +114,8 @@ export default async function RoomFinder({
     start && end && start + "–" + end,
     filters.has("building") && "Building " + filters.get("building"),
     filters.has("min_capacity") && filters.get("min_capacity") + "+ seats",
-    filters.get("room_type"),
-    ...selected,
+    catalogLabel(filters.get("room_type") ?? ""),
+    ...selected.map(catalogLabel),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -205,7 +206,9 @@ export default async function RoomFinder({
                           </option>
                           {choices[name].map((value) => (
                             <option key={value} value={value}>
-                              {value}
+                              {name === "room_type"
+                                ? catalogLabel(value)
+                                : value}
                             </option>
                           ))}
                         </select>
@@ -255,7 +258,7 @@ export default async function RoomFinder({
                       defaultChecked={selected.includes(item)}
                       className="size-4 shrink-0 accent-campus-700"
                     />
-                    {item}
+                    {catalogLabel(item)}
                   </label>
                 ))}
               </div>
@@ -329,7 +332,8 @@ export default async function RoomFinder({
                 </div>
                 <span>{room.capacity} seats</span>
                 <span className="text-sm">
-                  {room.equipment.join(", ") || "No equipment listed"}
+                  {room.equipment.map(catalogLabel).join(", ") ||
+                    "No equipment listed"}
                 </span>
                 <Link
                   href={"/rooms/" + room.id + "?" + filters}

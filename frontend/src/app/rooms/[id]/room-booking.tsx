@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useFeedback, FieldError } from "../../../components/feedback";
 import { fieldProps } from "../../../lib/feedback";
-import type { Room, Slot } from "../../../lib/rooms";
+import { catalogLabel, type Room, type Slot } from "../../../lib/rooms";
 import { bookRoom } from "./submit";
 
 export function RoomBooking({
@@ -172,7 +172,7 @@ export function RoomBooking({
                       checked={requireType}
                       onChange={(e) => setRequireType(e.target.checked)}
                     />{" "}
-                    {room.room_type.replaceAll("_", " ")}
+                    {catalogLabel(room.room_type)}
                   </label>
                 )}
                 {room.equipment.map((item) => (
@@ -191,7 +191,7 @@ export function RoomBooking({
                         )
                       }
                     />{" "}
-                    {item}
+                    {catalogLabel(item)}
                   </label>
                 ))}
               </div>

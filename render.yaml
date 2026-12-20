@@ -10,6 +10,8 @@ services:
     envVars:
       - key: APP_ENV
         value: production
+      - key: SEED_DEMO_ROOMS
+        value: "true"
       # Render's proxy appends the caller's IP to X-Forwarded-For; the per-IP login limits count that one.
       - key: TRUSTED_PROXY_HOPS
         value: "1"

@@ -5,7 +5,7 @@ from app import create_app
 from app.config import DevelopmentConfig
 from app.database import INITIAL_REVISION, upgrade_database
 from app.extensions import db
-from app.models import RoomType
+from app.models import Activity, Room, RoomType
 
 
 def _make_file_app(monkeypatch, tmp_path, name="mig.db"):
@@ -101,6 +101,41 @@ def test_db_upgrade_cli_command(monkeypatch, tmp_path):
             assert set(db.metadata.tables.keys()).issubset(
                 set(sa.inspect(db.engine).get_table_names())
             )
+    finally:
+        with app.app_context():
+            db.session.remove()
+            db.engine.dispose()
+
+
+def test_demo_startup_initializes_room_finder_only_once(monkeypatch, tmp_path):
+    app = _make_file_app(monkeypatch, tmp_path)
+    runner = app.test_cli_runner()
+    client = app.test_client()
+
+    def start():
+        result = runner.invoke(args=["db-upgrade"])
+        assert result.exit_code == 0, result.exception
+
+    try:
+        app.config["SEED_DEMO_ROOMS"] = False
+        start()
+        assert client.get("/api/v1/rooms").json["rooms"] == []
+        app.config["SEED_DEMO_ROOMS"] = True
+        start()
+        rooms = client.get("/api/v1/rooms").json["rooms"]
+        assert len(rooms) == 10
+        assert {room["building"] for room in rooms} == {"Main", "Lab"}
+        assert len(client.get("/api/v1/room-types").json) == 4
+        assert len(client.get("/api/v1/equipment").json) == 5
+        query = "date=2027-02-22&building=Lab&room_type=lab&equipment=computers"
+        matches = client.get("/api/v1/availability?" + query).json["rooms"]
+        assert {entry["room"]["code"] for entry in matches} == {"L-101", "L-102"}
+        with app.app_context():
+            assert db.session.scalar(sa.select(Activity.id)) is None
+            db.session.execute(sa.update(Room).values(is_active=False))
+            db.session.commit()
+        start()
+        assert client.get("/api/v1/rooms").json["rooms"] == []
     finally:
         with app.app_context():
             db.session.remove()

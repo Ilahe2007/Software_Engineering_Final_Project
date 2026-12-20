@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import {
   apiMessage,
   campusTime,
+  catalogLabel,
   roomFilters,
   roomRequest,
   type Query,
@@ -100,10 +101,11 @@ export default async function RoomDetails({
         <p className="mt-3">
           Building {room.building}
           {room.floor !== null && " · Floor " + room.floor} · {room.capacity}{" "}
-          seats · {room.room_type?.replaceAll("_", " ")}
+          seats · {catalogLabel(room.room_type ?? "")}
         </p>
         <p className="mt-1 text-ink-secondary">
-          Equipment: {room.equipment.join(", ") || "None listed"}
+          Equipment:{" "}
+          {room.equipment.map(catalogLabel).join(", ") || "None listed"}
         </p>
       </header>
       {query.booked === "1" && (

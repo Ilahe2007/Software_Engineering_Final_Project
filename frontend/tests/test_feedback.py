@@ -240,7 +240,7 @@ def test_feedback(site):
     page.get_by_label("projector").check()
     page.get_by_label("whiteboard").check()
     click("Find rooms")
-    expect(filters).to_contain_text("projector")
+    expect(filters).to_contain_text("Projector")
     expect(page.get_by_role("link", name="View room B-201")).to_be_visible()
     page.set_viewport_size({"width": 320, "height": 800})
     filters.click()
