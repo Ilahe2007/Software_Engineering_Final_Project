@@ -1,7 +1,7 @@
 # University Room Management & Smart Scheduling
 
-[![CI](https://github.com/Ilahe2007/Software_Engineering_Final_Project/actions/workflows/ci.yml/badge.svg)]([https://github.com/Ilahe2007/Software_Engineering_Final_Project/actions/workflows/ci.yml](https://github.com/Ilahe2007/Software_Engineering_Final_Project/actions/workflows/ci.yml))
-[![CD](https://github.com/Ilahe2007/Software_Engineering_Final_Project/actions/workflows/cd.yml/badge.svg)]([https://github.com/Ilahe2007/Software_Engineering_Final_Project/actions/workflows/cd.yml](https://github.com/Ilahe2007/Software_Engineering_Final_Project/actions/workflows/cd.yml))
+[![CI](https://github.com/Ilahe2007/Software_Engineering_Final_Project/actions/workflows/ci.yml/badge.svg)](https://github.com/Ilahe2007/Software_Engineering_Final_Project/actions/workflows/ci.yml)
+[![CD](https://github.com/Ilahe2007/Software_Engineering_Final_Project/actions/workflows/cd.yml/badge.svg)](https://github.com/Ilahe2007/Software_Engineering_Final_Project/actions/workflows/cd.yml)
 
 UE606 Software Engineering final project.
 
