@@ -1,6 +1,11 @@
 # University Room Management & Smart Scheduling
 
+[![CI](https://github.com/Ilahe2007/Software_Engineering_Final_Project/actions/workflows/ci.yml/badge.svg)](https://github.com/Ilahe2007/Software_Engineering_Final_Project/actions/workflows/ci.yml)
+[![CD](https://github.com/Ilahe2007/Software_Engineering_Final_Project/actions/workflows/cd.yml/badge.svg)](https://github.com/Ilahe2007/Software_Engineering_Final_Project/actions/workflows/cd.yml)
+
 UE606 Software Engineering final project.
+
+**Live API:** [unispace-api-oeou.onrender.com](https://unispace-api-oeou.onrender.com/) · **Swagger UI:** [/docs/](https://unispace-api-oeou.onrender.com/docs/) · **Health Check:** [/health](https://unispace-api-oeou.onrender.com/health)
 
 A web app to find free university rooms, book them for events, and
 automatically assign rooms to lectures and exams without conflicts.
@@ -96,14 +101,6 @@ A source is any class with `busy_slots(room_ids, start, end)` that returns a lis
 of `BusySlot`. Code that needs a yes/no answer, such as a booking check, can call
 `get_availability_service().is_free(room_id, start, end)`.
 
-## Design patterns (rooms & core app)
-
-| Pattern        | Where                                                         | Why                                                                                                               |
-| -------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| **Factory**    | `create_app(config_name)` in `src/app/__init__.py`            | One function builds the app with the settings for development, tests or production                                |
-| **Facade**     | `AvailabilityService` in `src/app/availability/service.py`    | Callers ask simple questions (“is this room free?”) without knowing how lectures, exams and bookings are combined |
-| **Repository** | `RoomRepository` in `src/app/repositories/room_repository.py` | All room queries live in one class; routes never build queries                                                    |
-
 ## Logging in
 
 Register with `POST /api/v1/auth/register`, log in with `POST /api/v1/auth/login`,
@@ -190,13 +187,6 @@ PYTHONPATH=src APP_ENV=development flask --app run seed-data --file data/sample_
 Inspect imported activities as an admin via `GET /api/v1/admin/activities`
 (filters: `kind`, `status`, `source`, `course_code`, `room_id`, `unassigned`, `start`, `end`)
 or fetch a single record with `GET /api/v1/admin/activities/<id>`.
-
-### Design patterns (database & import)
-
-| Pattern        | Where                                                                                       | Why                                                                          |
-| -------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| **Repository** | `ActivityRepository` in `src/app/repositories/activity_repository.py`                       | Keeps all activity queries and idempotent upserts out of routes and services |
-| **Adapter**    | `UniversityDataProvider`, `CsvActivityAdapter`, `JsonActivityAdapter` in `src/app/imports/` | Converts external CSV and JSON files into the same `ImportedActivity` schema |
 
 ## Checks before a pull request
 
@@ -405,3 +395,49 @@ confirmed and the second waited for the room lock. A control test removes the
 lock and shows that the same race then books the room twice. CI runs both with a
 PostgreSQL service; locally they are skipped unless `TEST_POSTGRES_URL` points to
 a scratch PostgreSQL database (its tables are dropped).
+## Design patterns
+
+| Pattern | Where | Why |
+| --- | --- | --- |
+| **Factory** | `create_app(config_name)` in `src/app/__init__.py` | Builds the Flask app cleanly from `development`, `testing`, or `production` configuration classes |
+| **Facade** | `AvailabilityService` in `src/app/availability/service.py` | Exposes simple queries (`is_free`, daily/window slots) over pluggable `BusySource` providers (bookings and published activities) |
+| **Decorator** | `@login_required`, `@role_required` in `src/app/auth/decorators.py` | Enforces JWT verification, `token_version` revocation, and role-based access control on protected routes |
+| **Chain of Responsibility** | `BookingCheck` chain (`TimeRangeCheck` → `CapacityCheck` → `RoomTypeCheck` → `EquipmentCheck` → `OverlapCheck`) in `src/app/bookings/checks.py` | Runs modular booking validation rules sequentially without monolithic conditionals |
+| **Repository** | `RoomRepository`, `BookingRepository`, `ActivityRepository`, `UserRepository`, `EventRecordRepository` (`src/app/repositories/`) & `ScheduleRepository` (`src/app/ScheduleEngine/repository.py`) | Isolates all SQLAlchemy queries and idempotent upserts from routes and service logic |
+| **Adapter** | `UniversityDataProvider`, `CsvActivityAdapter`, `JsonActivityAdapter` in `src/app/imports/` | Translates external CSV and JSON university timetables into one unified `ImportedActivity` schema |
+| **Strategy** | `AllocationStrategy`, `GreedyAllocator` (`src/app/ScheduleEngine/allocator.py`) & modular constraint rules (`src/app/ScheduleEngine/constraints.py`) | Decouples the scheduling algorithm and constraint checks so allocators can be swapped without changing callers |
+| **Observer** | `EventPublisher`, `DomainEvent` (`src/app/events/`) & listeners (`src/app/operations/listeners.py`) | Decouples booking and schedule-publishing services from side effects (in-app notifications and audit logging) |
+
+## CI/CD pipeline
+
+```mermaid
+flowchart LR
+    PR["Pull Request / Push to main"] --> CI["CI (.github/workflows/ci.yml)<br/>Ruff · Bandit · pip-audit · Secret Scan<br/>Pytest + Postgres Race Tests<br/>Next.js Lint · Typecheck · Build · Playwright"]
+    CI -->|Checks fail| Block["Merge Blocked<br/>(Branch Protection)"]
+    CI -->|Main push passes| CD["CD (.github/workflows/cd.yml)<br/>Docker Build & Push to GHCR<br/>(:commit-sha & :latest)"]
+    CD --> Deploy["Render Auto-Deploy<br/>(render.yaml: Flask API + Next.js + Postgres)"]
+    Deploy --> Monitor["Monitoring & Recovery<br/>/health · Structured JSON Logs<br/>UptimeRobot Alerts · Rollback"]
+```
+
+## Team & contributions
+
+| Member | Part | Main features & engineering work | Design patterns |
+| --- | --- | --- | --- |
+| **Ilaha Algayeva** | Part A | App factory & configs, Swagger UI, Rooms & Availability APIs, availability benchmark; **PW#1** (repo setup, branch protection, Issues) & **PW#2** (Flask setup) | Factory, Facade, Repository |
+| **Javid Bayramli** | Part B | JWT auth, user management & rate limiting, Bookings API & concurrency lock, booking benchmark & Postgres race tests; **PW#3** (pytest fixtures) & **PW#4** (CI & frontend checks) | Decorator, Chain of Responsibility, Repository |
+| **Bahruz Hajiyev** | Part C | SQLAlchemy models, Alembic migrations, CSV/JSON sync importer, UFAZ datasets & `seed-data` CLI, E2E tests & project documentation; **PW#5** (`Dockerfile`, `docker-compose.yml`, `.env.example`) | Repository, Adapter |
+| **Said Aghamaliyev** | Part D | Schedule Engine (constraint checks, `GreedyAllocator`, conflict reporting, draft/publish workflow, benchmark); **PW#6** (dedicated CD workflow publishing images to GHCR) | Strategy, Repository |
+| **Teymur Alasgarov** | Part E | Domain events, in-app notifications, audit log, room utilization stats, Next.js frontend & E2E tests; **PW#7** (Render blueprint & Gunicorn) & **PW#8** (JSON logging, UptimeRobot & incident report) | Observer, Repository |
+
+## Demo video
+
+**Video link:** _Pending final team montage (will be added before submission)._
+
+| Timestamp | Segment | Presenter | Topics |
+| --- | --- | --- | --- |
+| `00:00` | Segment 0 & 1 | Ilaha Algayeva | Project intro, repository workflow, branch protection, Rooms & Availability |
+| `TBD` | Segment 2 | Bahruz Hajiyev | Database migrations, UFAZ seeding, local Flask endpoints, Swagger UI & Docker |
+| `TBD` | Segment 3 | Javid Bayramli | Auth security, Bookings, automated tests, CI pipeline & Postgres race tests |
+| `TBD` | Segment 4 | Said Aghamaliyev | Schedule Engine, conflict reporting, benchmark & CD (GHCR) |
+| `TBD` | Segment 5 & 6 | Teymur Alasgarov | Events, notifications/audit, Next.js frontend, Render deployment & monitoring |
+| `TBD` | Segment 7 | Bahruz Hajiyev | Team contributions & key lessons learned |
