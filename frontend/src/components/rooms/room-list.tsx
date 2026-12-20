@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { RoomResults } from "../shared/motion";
-import { type Room } from "../../lib/rooms";
+import { catalogLabel, type Room } from "../../lib/rooms";
 
 export function RoomList({
   rooms,
@@ -43,7 +43,8 @@ export function RoomList({
             </div>
             <span>{room.capacity} seats</span>
             <span className="text-sm">
-              {room.equipment.join(", ") || "No equipment listed"}
+              {room.equipment.map(catalogLabel).join(", ") ||
+                "No equipment listed"}
             </span>
             <Link
               href={"/rooms/" + room.id + "?" + filters}

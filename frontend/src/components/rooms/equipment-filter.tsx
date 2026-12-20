@@ -1,5 +1,6 @@
 import { FieldError } from "../shared/feedback";
 import { fieldProps } from "../../lib/feedback";
+import { catalogLabel } from "../../lib/rooms";
 
 export function EquipmentFilter({
   equipment,
@@ -32,7 +33,7 @@ export function EquipmentFilter({
                 defaultChecked={selected.includes(item)}
                 className="size-4 shrink-0 accent-campus-700"
               />
-              {item}
+              {catalogLabel(item)}
             </label>
           ))}
         </div>

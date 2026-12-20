@@ -2,7 +2,7 @@ import Link from "next/link";
 import { FieldError } from "../shared/feedback";
 import { FindRoomsButton } from "../shared/motion";
 import { fieldProps } from "../../lib/feedback";
-import { type Room } from "../../lib/rooms";
+import { catalogLabel, type Room } from "../../lib/rooms";
 import { EquipmentFilter } from "./equipment-filter";
 
 export const fields = [
@@ -65,8 +65,8 @@ export function RoomFilters({
     start && end && start + "–" + end,
     filters.has("building") && "Building " + filters.get("building"),
     filters.has("min_capacity") && filters.get("min_capacity") + "+ seats",
-    filters.get("room_type"),
-    ...selected,
+    catalogLabel(filters.get("room_type") ?? ""),
+    ...selected.map(catalogLabel),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -155,7 +155,7 @@ export function RoomFilters({
                         </option>
                         {choices[name].map((value) => (
                           <option key={value} value={value}>
-                            {value}
+                            {name === "room_type" ? catalogLabel(value) : value}
                           </option>
                         ))}
                       </select>
