@@ -1,6 +1,6 @@
-import { FieldError } from "../../../components/feedback";
+import { FieldError } from "../../shared/feedback";
 import { fieldProps } from "../../../lib/feedback";
-import { Counter } from "../../../components/motion";
+import { Counter } from "../../shared/motion";
 import { parseRecipients, type Review } from "./review";
 
 const rejectionLabels: Record<string, string> = {

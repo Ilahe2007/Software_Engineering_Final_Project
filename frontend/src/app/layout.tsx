@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import type { ReactNode } from "react";
-import { ToastProvider } from "../components/feedback";
+import { ToastProvider } from "../components/shared/feedback";
 import "./globals.css";
 
 const plexSans = IBM_Plex_Sans({

@@ -1,6 +1,6 @@
-import { Counter } from "../../../components/motion";
+import { Counter } from "../../shared/motion";
 import Link from "next/link";
-import type { ImportResult } from "./actions";
+import type { ImportResult } from "../../../app/admin/import/actions";
 
 export function ImportResults({ result }: { result: ImportResult }) {
   return (

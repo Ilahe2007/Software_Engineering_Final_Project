@@ -4,8 +4,8 @@ import { ImportCourt } from "./import-court";
 import { ImportResults } from "./import-results";
 import { useRef, useState, useTransition, type FormEvent } from "react";
 
-import { useToast } from "../../../components/feedback";
-import { importActivities, type ImportResult } from "./actions";
+import { useToast } from "../../shared/feedback";
+import { importActivities, type ImportResult } from "../../../app/admin/import/actions";
 
 export function ImportPanel() {
   const notify = useToast();

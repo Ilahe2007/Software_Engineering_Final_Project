@@ -1,14 +1,14 @@
-import { FieldError, PageError } from "../../components/feedback";
+import { FieldError, PageError } from "../../components/shared/feedback";
 import { fieldProps } from "../../lib/feedback";
-import { Counter } from "../../components/motion";
+import { Counter } from "../../components/shared/motion";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { AccountNavigation } from "../../components/account-navigation";
+import { AccountNavigation } from "../../components/navigation/account-navigation";
 import { requireToken } from "../../lib/flask-auth";
 import { authPageHref } from "../../lib/return-path";
 import { campusTime, roomRequest, type Query } from "../../lib/rooms";
-import { UtilizationTable, type RoomUsage } from "./utilization-table";
-import { AdminNavigation } from "./admin-navigation";
+import { UtilizationTable, type RoomUsage } from "../../components/admin/utilization-table";
+import { AdminNavigation } from "../../components/admin/admin-navigation";
 
 export const metadata = { title: "Admin overview" };
 

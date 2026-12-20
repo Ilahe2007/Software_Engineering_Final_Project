@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { FieldError, useFeedback } from "../../../components/feedback";
+import { FieldError, useFeedback } from "../../shared/feedback";
 import { fieldProps } from "../../../lib/feedback";
 import { RoomFields } from "./room-fields";
-import { updateCatalog } from "./actions";
+import { updateCatalog } from "../../../app/admin/rooms/actions";
 import {
   itemLabel,
   tabs,

@@ -1,9 +1,9 @@
 "use client";
 
-import { useToast, PageError } from "../../components/feedback";
+import { useToast, PageError } from "../shared/feedback";
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { loadNotifications } from "./load";
+import { loadNotifications } from "../../app/notifications/load";
 
 const campusDate = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Baku",

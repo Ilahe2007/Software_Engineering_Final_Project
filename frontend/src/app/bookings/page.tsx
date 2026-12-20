@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { AccountNavigation } from "../../components/account-navigation";
-import { BookingControls } from "./booking-controls";
-import { PageError } from "../../components/feedback";
+import { AccountNavigation } from "../../components/navigation/account-navigation";
+import { BookingControls } from "../../components/bookings/booking-controls";
+import { PageError } from "../../components/shared/feedback";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { sessionCookieName } from "../../lib/flask-auth";

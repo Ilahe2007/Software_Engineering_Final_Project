@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { RoomResults } from "../../components/motion";
+import { RoomResults } from "../shared/motion";
 import { type Room } from "../../lib/rooms";
 
 export function RoomList({

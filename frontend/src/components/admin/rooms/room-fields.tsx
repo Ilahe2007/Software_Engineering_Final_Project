@@ -1,4 +1,4 @@
-import { FieldError } from "../../../components/feedback";
+import { FieldError } from "../../shared/feedback";
 import { fieldProps } from "../../../lib/feedback";
 import type { Room } from "../../../lib/rooms";
 import type { Catalog } from "./catalog";

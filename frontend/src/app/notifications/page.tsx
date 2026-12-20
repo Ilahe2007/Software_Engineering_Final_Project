@@ -1,6 +1,6 @@
-import { AccountNavigation } from "../../components/account-navigation";
+import { AccountNavigation } from "../../components/navigation/account-navigation";
 import { loadNotifications } from "./load";
-import { NotificationList } from "./notification-list";
+import { NotificationList } from "../../components/notifications/notification-list";
 
 export const metadata = { title: "Notifications" };
 

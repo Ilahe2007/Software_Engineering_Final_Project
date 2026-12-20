@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSlidingIndicator } from "../../components/motion";
+import { useSlidingIndicator } from "../shared/motion";
 
 const sections = [
   { href: "/admin", label: "Overview" },

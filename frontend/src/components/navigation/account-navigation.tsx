@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { flaskAuthRequest, sessionCookieName } from "../lib/flask-auth";
+import { flaskAuthRequest, sessionCookieName } from "../../lib/flask-auth";
 import { NavigationLinks } from "./navigation-links";
 import Image from "next/image";
 import Link from "next/link";

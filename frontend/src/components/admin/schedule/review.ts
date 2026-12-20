@@ -1,4 +1,4 @@
-import type { generateSchedule } from "./actions";
+import type { generateSchedule } from "../../../app/admin/schedule/actions";
 
 export type Review = Extract<
   Awaited<ReturnType<typeof generateSchedule>>,

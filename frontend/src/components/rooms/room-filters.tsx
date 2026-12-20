@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { FieldError } from "../../components/feedback";
-import { FindRoomsButton } from "../../components/motion";
+import { FieldError } from "../shared/feedback";
+import { FindRoomsButton } from "../shared/motion";
 import { fieldProps } from "../../lib/feedback";
 import { type Room } from "../../lib/rooms";
 import { EquipmentFilter } from "./equipment-filter";

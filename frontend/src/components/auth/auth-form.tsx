@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { register, signIn } from "../app/auth-actions";
-import { useFeedback } from "./feedback";
-import { passwordGuide } from "../lib/feedback";
-import { authPageHref } from "../lib/return-path";
+import { register, signIn } from "../../app/auth-actions";
+import { useFeedback } from "../shared/feedback";
+import { passwordGuide } from "../../lib/feedback";
+import { authPageHref } from "../../lib/return-path";
 
 type AuthFormProps = {
   mode: "sign-in" | "register";

@@ -1,11 +1,11 @@
-import { PageError } from "../../../components/feedback";
+import { PageError } from "../../../components/shared/feedback";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireToken } from "../../../lib/flask-auth";
 import { authPageHref } from "../../../lib/return-path";
 import { apiMessage, roomRequest, type Query } from "../../../lib/rooms";
-import { AdminSection } from "../admin-section";
-import { AuditRow, type AuditRecord } from "./audit-row";
+import { AdminSection } from "../../../components/admin/admin-section";
+import { AuditRow, type AuditRecord } from "../../../components/admin/audit-log/audit-row";
 
 export const metadata = { title: "Audit log" };
 

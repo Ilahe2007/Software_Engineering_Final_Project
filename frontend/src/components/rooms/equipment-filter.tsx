@@ -1,4 +1,4 @@
-import { FieldError } from "../../components/feedback";
+import { FieldError } from "../shared/feedback";
 import { fieldProps } from "../../lib/feedback";
 
 export function EquipmentFilter({

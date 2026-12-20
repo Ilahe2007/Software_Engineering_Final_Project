@@ -1,8 +1,8 @@
 "use client";
 
-import { useToast } from "../../../components/feedback";
+import { useToast } from "../../shared/feedback";
 import { useState, useTransition } from "react";
-import { generateSchedule, publishSchedule, reassignRoom } from "./actions";
+import { generateSchedule, publishSchedule, reassignRoom } from "../../../app/admin/schedule/actions";
 import { parseRecipients, type Review } from "./review";
 import { ReviewTable } from "./review-table";
 import { PublishConfirmation } from "./publish-confirmation";

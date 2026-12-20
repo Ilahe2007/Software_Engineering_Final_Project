@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { useFeedback, FieldError } from "../../../components/feedback";
-import { fieldProps } from "../../../lib/feedback";
-import type { Room, Slot } from "../../../lib/rooms";
-import { bookRoom } from "./submit";
+import { useFeedback, FieldError } from "../shared/feedback";
+import { fieldProps } from "../../lib/feedback";
+import type { Room, Slot } from "../../lib/rooms";
+import { bookRoom } from "../../app/rooms/[id]/submit";
 
 export function RoomBooking({
   room,

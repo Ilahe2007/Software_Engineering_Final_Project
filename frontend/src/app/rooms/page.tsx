@@ -1,7 +1,7 @@
 import { failure } from "../../lib/feedback";
-import { PageError } from "../../components/feedback";
-import { RoomFilters, fields } from "./room-filters";
-import { RoomList } from "./room-list";
+import { PageError } from "../../components/shared/feedback";
+import { RoomFilters, fields } from "../../components/rooms/room-filters";
+import { RoomList } from "../../components/rooms/room-list";
 import {
   roomFilters,
   roomRequest,
