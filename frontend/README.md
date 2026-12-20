@@ -43,11 +43,15 @@ npm run typecheck
 npm run build
 ```
 
-After building, run the browser test from the repository root with the backend
-dependencies installed. It uses local servers and an isolated in-memory database.
+After building, run the browser tests from the repository root with the backend
+dependencies installed. Each test starts local servers with a fresh in-memory
+database. The focused flows verify that a booking survives a page reload and
+that an admin can import activities, generate a draft, move one activity and
+publish the reviewed rooms. The longer regression test covers validation,
+account management, notifications and responsive layouts.
 
 ```powershell
-python -m pip install playwright
+python -m pip install playwright==1.66.1
 python -m playwright install chromium
 python -m pytest frontend/tests/test_feedback.py -q
 ```

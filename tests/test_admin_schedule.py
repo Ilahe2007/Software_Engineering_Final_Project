@@ -34,6 +34,7 @@ def _booking(user_id, room_id, start):
 
 @pytest.mark.parametrize(("method", "path"), [
     ("POST", "/generate"), ("GET", "/conflicts"), ("POST", "/publish"),
+    ("PATCH", "/1/assignments/1"),
 ])
 def test_schedule_routes_require_admin(client, student_headers, method, path):
     assert client.open(BASE + path, method=method).status_code == 401
@@ -146,3 +147,38 @@ def test_schedule_validates_ids_and_handles_empty_generation(client, admin_heade
     assert client.get(BASE + "/conflicts?schedule_id=1", headers=admin_headers).status_code == 404
     assert client.post(BASE + "/publish", json={"schedule_id": True}, headers=admin_headers).status_code == 400
     assert client.post(BASE + "/publish", json={"schedule_id": 1}, headers=admin_headers).status_code == 404
+
+
+def test_move_frees_large_room_and_only_publishes_on_confirmation(client, seeded, admin_headers):
+    small = _activity(_start(), attendance=20)
+    large = _activity(small.start_time)
+    draft = client.post(BASE + "/generate", headers=admin_headers).get_json()
+    assert draft["unassigned_activity_ids"] == [large.id]
+    schedule_id = draft["schedule_id"]
+    path = f"{BASE}/{schedule_id}/assignments/{small.id}"
+    move = {"room_id": seeded["B-204"]}
+    response = client.patch(path, json=move, headers=admin_headers)
+    assert response.status_code == 200
+    assert response.json["conflicts"] == []
+    assert small.room_id is large.room_id is None
+    assert small.status == large.status == "draft"
+    assert client.post(BASE + "/publish", json={"schedule_id": schedule_id}, headers=admin_headers).status_code == 200
+    assert (small.room_id, large.room_id) == (seeded["B-204"], seeded["A-101"])
+    assert client.patch(path, json=move, headers=admin_headers).status_code == 409
+
+
+def test_invalid_move_leaves_original_draft_publishable(client, seeded, admin_headers, admin_user):
+    first = _activity(_start(), attendance=28)
+    second = _activity(first.start_time, attendance=20)
+    schedule_id = client.post(BASE + "/generate", headers=admin_headers).json["schedule_id"]
+    path = f"{BASE}/{schedule_id}/assignments/{first.id}"
+    for room_id, status in [(True, 400), (0, 400), (99999, 409), (seeded["B-205"], 409), (seeded["B-204"], 409)]:
+        assert client.patch(path, json={"room_id": room_id}, headers=admin_headers).status_code == status
+    move = {"room_id": seeded["B-205"]}
+    assert client.patch(f"{BASE}/{schedule_id}/assignments/999", json=move, headers=admin_headers).status_code == 404
+    _booking(admin_user.id, seeded["B-205"], first.start_time)
+    assert client.patch(
+        f"{BASE}/{schedule_id}/assignments/{second.id}", json=move, headers=admin_headers,
+    ).status_code == 409
+    assert client.post(BASE + "/publish", json={"schedule_id": schedule_id}, headers=admin_headers).status_code == 200
+    assert (first.room_id, second.room_id) == (seeded["A-101"], seeded["B-204"])

@@ -212,16 +212,21 @@ npm run build
 ```
 
 CI runs the same checks, plus `pip-audit` and a secret scan, on every pull request.
+The frontend job also runs the [Playwright flows](frontend/README.md) against
+the production build and a disposable Flask database.
 
 ## Running with Docker
 
-Start the Flask app and PostgreSQL database together:
+Start Next.js, Flask and PostgreSQL together:
 
 ```bash
 docker compose up --build
 ```
 
-The API will be available at `http://localhost:5000` (health check at `/health`, Swagger UI at `/docs/`).
+Open [Room Finder](http://localhost:3000/rooms) or [Sign in](http://localhost:3000/login).
+The Next.js container calls Flask over the Compose network at `http://web:5000`.
+The API is also available at `http://localhost:5000` (health check at `/health`, Swagger UI at `/docs/`).
+Set `FRONTEND_PORT` to change the browser port. Use localhost for local sign-in with secure cookies.
 Gunicorn serves the API in the container. Database data is stored in the
 `postgres_data` Docker volume, so it survives container restarts.
 To customise settings locally, copy `.env.example` to `.env` and edit the values.
@@ -241,40 +246,30 @@ or cancelled CI runs and superseded commits skip publication.
 
 ## Render deployment (PW7)
 
-After the deployment PR is merged, connect this repository's `main` branch
-as a [Render Blueprint](https://render.com/docs/infrastructure-as-code). Review
-the cost of the Starter web service and managed PostgreSQL before applying it.
-The Blueprint uses Frankfurt for both resources, generates `SECRET_KEY`, and
-binds `DATABASE_URL` to the database's private connection string. Render builds
-the Docker image from Git and waits for GitHub checks before automatic deploys.
+The [public API](https://unispace-api-oeou.onrender.com/) and
+[interactive Swagger demo](https://unispace-api-oeou.onrender.com/docs/)
+are live. On 20 December 2026 at 10:56:49 UTC,
+[`GET /health`](https://unispace-api-oeou.onrender.com/health) returned HTTP 200
+with `{"database":"ok","status":"ok"}`. The [deployment record](docs/monitoring.md)
+identifies the current and previous releases. The public Next.js demo is pending.
 
-1. After the first deploy, open `https://<render-host>/health` and verify HTTP
-   `200` with `{"status":"ok","database":"ok"}`. Pending migrations are applied
-   automatically before Gunicorn starts. If an admin is needed, run
-   `flask --app run create-admin` from the Render service shell.
-2. Register a disposable student account through `/docs/`. Log in and note
-   the account ID from `GET /api/v1/auth/me`. Redeploy the API, verify
-   `/health` again, and sign in with the same credentials. Confirm the account ID
-   matches, then delete the test account. Record the URL and deploy revisions.
-3. Add the team hostname under **Settings → Custom Domains**. Apply the DNS
-   record shown by Render and verify the domain in the dashboard. Once Render
-   issues the TLS certificate, verify `https://<team-host>/health` returns
-   `200` and HTTP redirects to HTTPS.
-   [Render custom domains](https://render.com/docs/custom-domains)
+The [Render Blueprint](render.yaml) defines the Next.js frontend, Flask API
+and managed PostgreSQL in Frankfurt. Both web services track `main` after CI.
+Render supplies the public API URL to the frontend as `FLASK_API_ORIGIN`.
+The two servers share a generated `FLASK_PROXY_SECRET` for login rate limiting.
+Only Flask receives `SECRET_KEY` and the private `DATABASE_URL`.
 
-## Monitoring and rollback
+The demo starts at the frontend's `/rooms` route. The frontend health check
+uses `/login`. The API's `/health` also checks the database. The Blueprint
+requests free plans. Render lists **6 January 2027** as the expiry date for
+the current database. Preserve any needed data before then and review
+[free plan limits](https://render.com/docs/free) before the demonstration.
 
-Configure an UptimeRobot HTTPS monitor for the deployed API's public `/health`
-URL at five-minute intervals and select the team member who should receive alerts.
-On an alert, check the public endpoint and open the API service's Logs in Render.
-Each request logs its method, route template, status, duration in milliseconds,
-and request ID. Search for the response's `X-Request-ID` to locate its log entry.
+## Monitoring and recovery (PW8)
 
-If failures started with a release, open the service's Events in Render and
-roll back to the last known working deploy. This restores the application build;
-database contents and schema changes require separate handling. Verify that
-`/health` returns HTTP 200 and the affected operation works again. After the
-fix reaches `main`, restore auto-deploy with the GitHub checks-passed setting.
+The [incident report](docs/monitoring.md) records a public HTTP 502 incident,
+UptimeRobot alert and recovery times, Render logs, and an isolated PostgreSQL
+interruption and persistence test.
 
 ## Generate and publish an academic schedule
 
@@ -285,7 +280,12 @@ Send an admin bearer token with each request. Import or create activities in
    `schedule_id`, proposed assignments, conflicts, and runtime in seconds.
 2. `GET /api/v1/admin/schedule/conflicts?schedule_id=<id>` shows which
    activities could not be assigned and why each candidate room was rejected.
-3. `POST /api/v1/admin/schedule/publish` with `{"schedule_id": <id>}` publishes
+3. In **Review**, select another room for an activity. The frontend sends
+   `PATCH /api/v1/admin/schedule/{schedule_id}/assignments/{activity_id}` with
+   `{"room_id": 2}`. The server checks capacity, equipment, type and availability,
+   keeps the other assigned rooms and retries unassigned activities. A rejected
+   change leaves the draft intact. The public timetable changes only on publication.
+4. `POST /api/v1/admin/schedule/publish` with `{"schedule_id": <id>}` publishes
    the assignments if every activity has a room and the plan is still valid.
    If a draft has conflicts or the activities or room availability change,
    resolve the issue and generate a new draft.

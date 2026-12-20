@@ -21,8 +21,8 @@ class ScheduleRepository:
         db.session.commit()
         return draft
 
-    def get_draft(self, schedule_id):
-        return db.session.get(ScheduleDraft, schedule_id)
+    def get_draft(self, schedule_id, *, lock=False):
+        return db.session.get(ScheduleDraft, schedule_id, with_for_update=lock, populate_existing=lock)
 
     def claim_draft(self, schedule_id):
         """Claim publication atomically. The status change rolls back if validation fails."""

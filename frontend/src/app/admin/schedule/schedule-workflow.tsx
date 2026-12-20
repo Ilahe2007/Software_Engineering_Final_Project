@@ -5,7 +5,7 @@ import { fieldProps } from "../../../lib/feedback";
 import { Counter } from "../../../components/motion";
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { generateSchedule, publishSchedule } from "./actions";
+import { generateSchedule, publishSchedule, reassignRoom } from "./actions";
 
 type Review = Extract<
   Awaited<ReturnType<typeof generateSchedule>>,
@@ -32,11 +32,13 @@ function ReviewTable({
   draft,
   titles,
   codes,
+  reassign,
   recipients,
   update,
   invalid,
   disabled,
 }: Review & {
+  reassign: (activity: number, room: number) => void;
   recipients: Record<number, string>;
   update: (id: number, value: string) => void;
   invalid: boolean;
@@ -73,7 +75,9 @@ function ReviewTable({
             Unassigned activities
           </h2>
           <p className="mt-1 mb-3 text-sm text-ink-secondary">
-            Resolve each conflict and generate a new draft before publishing.
+            Changing an assigned room retries unassigned activities. If
+            conflicts remain, update the rooms or activities and generate a new
+            draft.
           </p>
           {draft.conflicts.map((conflict) => (
             <details
@@ -132,7 +136,7 @@ function ReviewTable({
                   <th scope="col" className="w-1/3 sm:w-2/5">
                     Activity
                   </th>
-                  <th scope="col" className="w-1/5 sm:w-1/6">
+                  <th scope="col" className="w-1/3 sm:w-1/4">
                     Room
                   </th>
                   <th scope="col">Recipient IDs</th>
@@ -151,7 +155,24 @@ function ReviewTable({
                       </span>
                     </td>
                     <td className="wrap-anywhere text-campus-700">
-                      {roomLabel(room_id)}
+                      <select
+                        aria-label={`Room for activity #${activity_id}`}
+                        className="h-10 w-full min-w-0 rounded-lg border border-ink/30 bg-white px-1 sm:px-3"
+                        disabled={disabled || !codes[room_id]}
+                        value={room_id}
+                        onChange={(event) =>
+                          reassign(activity_id, Number(event.target.value))
+                        }
+                      >
+                        {!codes[room_id] && (
+                          <option value={room_id}>{roomLabel(room_id)}</option>
+                        )}
+                        {Object.entries(codes).map(([id, code]) => (
+                          <option key={id} value={id}>
+                            {code}
+                          </option>
+                        ))}
+                      </select>
                     </td>
                     <td className="font-sans">
                       <RecipientField
@@ -242,6 +263,26 @@ export function ScheduleWorkflow() {
     draft.conflicts.length === 0 &&
     draft.unassigned_activity_ids.length === 0 &&
     !stale;
+
+  function reassign(activity: number, room: number) {
+    if (!review || pending || stale) return;
+    setError("");
+    startTransition(async () => {
+      const result = await reassignRoom(
+        review.draft.schedule_id,
+        activity,
+        room,
+      );
+      if (!result.draft) {
+        if ("stale" in result && result.stale) setStale(true);
+        setError(result.error);
+        notify("error", result.error);
+        return;
+      }
+      setReview({ ...review, draft: result.draft });
+      notify("success", "Draft room changed to " + review.codes[room]);
+    });
+  }
 
   function generate() {
     setError("");
@@ -349,8 +390,9 @@ export function ScheduleWorkflow() {
           <>
             <ReviewTable
               {...review}
+              reassign={reassign}
               recipients={recipients}
-              disabled={pending}
+              disabled={pending || stale}
               invalid={invalid}
               update={(id, value) => {
                 setInvalid(false);
@@ -363,7 +405,7 @@ export function ScheduleWorkflow() {
                 disabled={pending}
                 onClick={generate}
               >
-                {pending ? "Generating…" : "Generate again"}
+                Generate again
               </button>
               <button
                 className="room-button"
