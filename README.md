@@ -163,6 +163,12 @@ dropping data.
 
 ## Importing data and seeding sample data
 
+On startup, local development, Compose and the Render demo initialize an empty
+room catalog with 10 sample rooms in Main and Lab, 4 room types and 5 equipment
+items. This skips academic activities and leaves existing rooms, including
+inactive ones, untouched. Set `SEED_DEMO_ROOMS=false` to start with an empty
+catalog. Other production deployments default to disabled.
+
 Administrators can import or update academic activities (lectures, tutorials,
 exams, and meetings) from CSV or JSON files via `POST /api/v1/admin/sync`:
 

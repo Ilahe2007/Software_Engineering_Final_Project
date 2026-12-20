@@ -27,6 +27,7 @@ class BaseConfig:
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     # Schema changes are managed by Alembic migrations; only tests auto-create tables.
     AUTO_CREATE_TABLES = False
+    SEED_DEMO_ROOMS = os.environ.get("SEED_DEMO_ROOMS", "false").lower() == "true"
 
     # Rooms can be used between these hours. Free slots are computed inside this window.
     OPENING_HOUR = int(os.environ.get("OPENING_HOUR", 8))
@@ -68,6 +69,7 @@ class BaseConfig:
 
 class DevelopmentConfig(BaseConfig):
     DEBUG = True
+    SEED_DEMO_ROOMS = os.environ.get("SEED_DEMO_ROOMS", "true").lower() == "true"
     SQLALCHEMY_DATABASE_URI = _database_url("sqlite:///dev.db")
 
 

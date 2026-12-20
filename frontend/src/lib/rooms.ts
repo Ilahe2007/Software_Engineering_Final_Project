@@ -1,3 +1,8 @@
+export function catalogLabel(name: string) {
+  const label = name.replaceAll("_", " ");
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
 export type Room = {
   id: number;
   code: string;
