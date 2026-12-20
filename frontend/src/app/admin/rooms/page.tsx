@@ -1,8 +1,8 @@
-import { PageError } from "../../../components/feedback";
+import { PageError } from "../../../components/shared/feedback";
 import { roomRequest, type Query } from "../../../lib/rooms";
-import { AdminSection } from "../admin-section";
-import { isCategory, type Category } from "./catalog";
-import { CatalogView } from "./catalog-view";
+import { AdminSection } from "../../../components/admin/admin-section";
+import { isCategory, type Category } from "../../../components/admin/rooms/catalog";
+import { CatalogView } from "../../../components/admin/rooms/catalog-view";
 
 export const metadata = { title: "Room catalog" };
 

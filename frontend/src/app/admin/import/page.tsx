@@ -1,5 +1,5 @@
-import { AdminSection } from "../admin-section";
-import { ImportPanel } from "./import-panel";
+import { AdminSection } from "../../../components/admin/admin-section";
+import { ImportPanel } from "../../../components/admin/import/import-panel";
 
 export const metadata = { title: "Academic import" };
 

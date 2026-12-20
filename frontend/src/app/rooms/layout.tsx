@@ -1,4 +1,4 @@
-import { AccountNavigation } from "../../components/account-navigation";
+import { AccountNavigation } from "../../components/navigation/account-navigation";
 import type { ReactNode } from "react";
 
 export default async function RoomsLayout({

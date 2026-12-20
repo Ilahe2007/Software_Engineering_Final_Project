@@ -1,8 +1,8 @@
 "use client";
 import { useState } from "react";
-import { useFeedback, FieldError } from "../../components/feedback";
+import { useFeedback, FieldError } from "../shared/feedback";
 import { fieldProps } from "../../lib/feedback";
-import { changeBooking } from "./actions";
+import { changeBooking } from "../../app/bookings/actions";
 
 type Booking = { id: number; title: string; start: string; end: string };
 type Mode = "cancel" | "move";

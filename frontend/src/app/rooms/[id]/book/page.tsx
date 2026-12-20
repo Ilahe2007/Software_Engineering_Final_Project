@@ -1,4 +1,4 @@
-import {PageError} from "../../../../components/feedback";
+import {PageError} from "../../../../components/shared/feedback";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
@@ -12,7 +12,7 @@ import {
   type Query,
   type RoomDay,
 } from "../../../../lib/rooms";
-import { RoomBooking } from "../room-booking";
+import { RoomBooking } from "../../../../components/rooms/room-booking";
 
 export const metadata = { title: "Book a room" };
 

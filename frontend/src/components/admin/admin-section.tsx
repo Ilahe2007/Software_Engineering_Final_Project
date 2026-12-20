@@ -1,7 +1,7 @@
-import { PageError } from "../../components/feedback";
+import { PageError } from "../shared/feedback";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
-import { AccountNavigation } from "../../components/account-navigation";
+import { AccountNavigation } from "../navigation/account-navigation";
 import { flaskAuthRequest, requireToken } from "../../lib/flask-auth";
 import { authPageHref } from "../../lib/return-path";
 import { AdminNavigation } from "./admin-navigation";

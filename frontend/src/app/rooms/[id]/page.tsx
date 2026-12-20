@@ -1,4 +1,4 @@
-import { PageError, FieldError } from "../../../components/feedback";
+import { PageError, FieldError } from "../../../components/shared/feedback";
 import { fieldProps } from "../../../lib/feedback";
 import Link from "next/link";
 import { notFound } from "next/navigation";

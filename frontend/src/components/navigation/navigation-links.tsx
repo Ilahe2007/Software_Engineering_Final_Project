@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { useSlidingIndicator } from "./motion";
+import { useSlidingIndicator } from "../shared/motion";
 
 export function NavigationLinks({
   links,

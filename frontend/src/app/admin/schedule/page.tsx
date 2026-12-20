@@ -1,5 +1,5 @@
-import { AdminSection } from "../admin-section";
-import { ScheduleWorkflow } from "./schedule-workflow";
+import { AdminSection } from "../../../components/admin/admin-section";
+import { ScheduleWorkflow } from "../../../components/admin/schedule/schedule-workflow";
 
 export const metadata = { title: "Schedule" };
 

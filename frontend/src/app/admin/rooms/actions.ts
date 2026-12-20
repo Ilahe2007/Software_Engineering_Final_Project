@@ -6,7 +6,7 @@ import { requireToken } from "../../../lib/flask-auth";
 import { authPageHref } from "../../../lib/return-path";
 import { failure, type Feedback } from "../../../lib/feedback";
 import { roomRequest } from "../../../lib/rooms";
-import { isCategory, type Category } from "./catalog";
+import { isCategory, type Category } from "../../../components/admin/rooms/catalog";
 
 function payload(category: Category, form: FormData) {
   const name = String(form.get("name") ?? "").trim();

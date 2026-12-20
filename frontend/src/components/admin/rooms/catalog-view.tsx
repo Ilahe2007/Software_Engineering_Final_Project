@@ -1,6 +1,6 @@
 "use client";
 
-import { useToast } from "../../../components/feedback";
+import { useToast } from "../../shared/feedback";
 import Link from "next/link";
 import { useState, useLayoutEffect, useRef } from "react";
 import {

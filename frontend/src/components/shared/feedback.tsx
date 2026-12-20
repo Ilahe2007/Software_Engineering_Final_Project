@@ -12,7 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import type { Feedback } from "../lib/feedback";
+import type { Feedback } from "../../lib/feedback";
 
 const colors = {
   success: "border-campus-700 text-campus-700",

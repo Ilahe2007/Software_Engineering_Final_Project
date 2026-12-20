@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { FieldError, useFeedback } from "../../components/feedback";
+import { FieldError, useFeedback } from "../shared/feedback";
 import { fieldProps, passwordGuide } from "../../lib/feedback";
-import { changePassword, deleteAccount, signOut } from "./actions";
+import { changePassword, deleteAccount, signOut } from "../../app/profile/actions";
 
 export function SignOut() {
   const { submit, pending } = useFeedback(signOut);

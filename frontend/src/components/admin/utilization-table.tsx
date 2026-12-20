@@ -1,6 +1,6 @@
 "use client";
 
-import { useRowMotion } from "../../components/motion";
+import { useRowMotion } from "../shared/motion";
 import Link from "next/link";
 import { useState } from "react";
 

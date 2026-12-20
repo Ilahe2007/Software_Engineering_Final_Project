@@ -1,9 +1,9 @@
-import { PageError } from "../../components/feedback";
-import { AccountNavigation } from "../../components/account-navigation";
+import { PageError } from "../../components/shared/feedback";
+import { AccountNavigation } from "../../components/navigation/account-navigation";
 import { redirect } from "next/navigation";
 import { flaskAuthRequest, requireToken } from "../../lib/flask-auth";
 import { authPageHref } from "../../lib/return-path";
-import { DeleteAccount, PasswordForm, SignOut } from "./account-forms";
+import { DeleteAccount, PasswordForm, SignOut } from "../../components/profile/account-forms";
 
 export const metadata = { title: "My account" };
 
