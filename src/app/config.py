@@ -8,6 +8,9 @@ forgets the variable then fails safely instead of running with the development
 shortcuts (debug mode, the development secret key) switched on.
 """
 import os
+from pathlib import Path
+
+from dotenv import dotenv_values
 
 # Only for local development. It is public on purpose: create_app() refuses to start in production with it.
 DEV_SECRET_KEY = "dev-only-change-me-this-key-is-public"  # nosec B105
@@ -22,6 +25,7 @@ def _database_url(default=None):
 
 
 class BaseConfig:
+    ADMIN_REGISTRATION_PASSWORD = os.environ.get("ADMIN_REGISTRATION_PASSWORD")
     # Signs the login tokens (JWT, HS256). Anyone who knows it can log in as anyone.
     SECRET_KEY = os.environ.get("SECRET_KEY", DEV_SECRET_KEY)
     SQLALCHEMY_TRACK_MODIFICATIONS = False
@@ -69,12 +73,18 @@ class BaseConfig:
 
 class DevelopmentConfig(BaseConfig):
     DEBUG = True
+    # Read this setting alone so local Flask never inherits Compose's database host.
+    if BaseConfig.ADMIN_REGISTRATION_PASSWORD is None:
+        ADMIN_REGISTRATION_PASSWORD = dotenv_values(
+            Path(__file__).resolve().parents[2] / ".env", interpolate=False,
+        ).get("ADMIN_REGISTRATION_PASSWORD")
     SEED_DEMO_ROOMS = os.environ.get("SEED_DEMO_ROOMS", "true").lower() == "true"
     SQLALCHEMY_DATABASE_URI = _database_url("sqlite:///dev.db")
 
 
 class TestingConfig(BaseConfig):
     TESTING = True
+    ADMIN_REGISTRATION_PASSWORD = None
     AUTO_CREATE_TABLES = True
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
     SECRET_KEY = "testing-only-secret-key-at-least-32-bytes"  # nosec B105

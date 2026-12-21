@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionLabel } from "../shared/action-label";
 import { useState } from "react";
 import { FieldError, useFeedback } from "../shared/feedback";
 import { fieldProps, passwordGuide } from "../../lib/feedback";
@@ -17,7 +18,7 @@ export function SignOut() {
         className="py-2 text-sm text-campus-700 underline underline-offset-4"
         disabled={pending}
       >
-        {pending ? "Signing out…" : "Sign out"}
+        <ActionLabel leading icon="logout">{pending ? "Signing out…" : "Sign out"}</ActionLabel>
       </button>
     </form>
   );
@@ -83,7 +84,7 @@ export function PasswordForm() {
         error={errors.new_password}
       />
       <button className="room-button justify-self-start" disabled={pending}>
-        {pending ? "Saving…" : "Save password"}
+        <ActionLabel icon="check">{pending ? "Saving…" : "Save password"}</ActionLabel>
       </button>
     </form>
   );
@@ -100,7 +101,7 @@ export function DeleteAccount() {
           className="py-2 text-sm text-red-800 underline underline-offset-4"
           onClick={() => setOpen(true)}
         >
-          Delete account
+          <ActionLabel leading icon="trash">Delete account</ActionLabel>
         </button>
       )}
     </section>
@@ -140,10 +141,10 @@ function ConfirmDeletion({ close }: { close: () => void }) {
           className="rounded-lg bg-red-800 px-4 py-3 text-white"
           disabled={pending}
         >
-          {pending ? "Deleting…" : "Delete my account"}
+          <ActionLabel icon="trash">{pending ? "Deleting…" : "Delete my account"}</ActionLabel>
         </button>
         <button type="button" onClick={close} disabled={pending}>
-          Keep account
+          <ActionLabel leading icon="back">Keep account</ActionLabel>
         </button>
       </div>
     </form>

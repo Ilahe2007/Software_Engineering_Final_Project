@@ -20,10 +20,10 @@ export default async function Profile() {
         current="/profile"
         isAdmin={account?.role === "admin"}
       />
-      <main className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-8 sm:py-12">
+      <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-5 py-8 sm:py-12">
         <h1 className="text-4xl font-semibold tracking-tight">My account</h1>
         {account ? (
-          <div className="flex max-w-xl flex-col gap-6">
+          <div className="flex flex-col gap-6">
             <section className="rounded-xl border border-ink/15 bg-white p-6">
               <dl className="grid grid-cols-[4rem_minmax(0,1fr)] items-baseline gap-x-4 gap-y-3 [&_dt]:text-sm [&_dt]:text-ink-secondary">
                 <dt>Name</dt>

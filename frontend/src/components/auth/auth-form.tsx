@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionLabel } from "../shared/action-label";
 import Link from "next/link";
 import { useState } from "react";
 import { register, signIn } from "../../app/auth-actions";
@@ -13,6 +14,11 @@ type AuthFormProps = {
 };
 
 const fields = {
+  admin_password: {
+    label: "Admin password (optional)",
+    type: "password",
+    autoComplete: "off",
+  },
   full_name: { label: "Full name", type: "text", autoComplete: "name" },
   email: { label: "Email", type: "email", autoComplete: "email" },
   password: {
@@ -29,12 +35,13 @@ export function AuthForm({ mode, next }: AuthFormProps) {
   );
   const [values, setValues] = useState({
     full_name: "",
+    admin_password: "",
     email: "",
     password: "",
   });
   const [showPassword, setShowPassword] = useState(false);
   const fieldNames = isRegister
-    ? (["full_name", "email", "password"] as const)
+    ? (["full_name", "email", "password", "admin_password"] as const)
     : (["email", "password"] as const);
 
   return (
@@ -54,6 +61,7 @@ export function AuthForm({ mode, next }: AuthFormProps) {
           const describedBy =
             [
               passwordGuidance ? "password-guide" : null,
+              name === "admin_password" ? "admin-guide" : null,
               error ? name + "-error" : null,
             ]
               .filter(Boolean)
@@ -75,7 +83,7 @@ export function AuthForm({ mode, next }: AuthFormProps) {
                   autoComplete={
                     passwordGuidance ? "new-password" : field.autoComplete
                   }
-                  required
+                  required={name !== "admin_password"}
                   value={values[name]}
                   onChange={(event) =>
                     setValues({ ...values, [name]: event.target.value })
@@ -136,6 +144,11 @@ export function AuthForm({ mode, next }: AuthFormProps) {
                   {passwordGuide}
                 </p>
               )}
+              {name === "admin_password" && (
+                <p id="admin-guide" className="mt-2 text-sm text-ink-secondary">
+                  Leave blank to register as a student.
+                </p>
+              )}
               {error && (
                 <p
                   id={name + "-error"}
@@ -153,13 +166,15 @@ export function AuthForm({ mode, next }: AuthFormProps) {
           disabled={pending}
           className="w-full rounded-[10px] bg-campus-700 px-4 py-3 text-base font-medium text-white transition-colors hover:bg-campus-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-campus-700 disabled:cursor-wait disabled:opacity-70"
         >
-          {isRegister
-            ? pending
-              ? "Creating account…"
-              : "Create account"
-            : pending
-              ? "Signing in…"
-              : "Sign in"}
+          <ActionLabel icon={isRegister ? "add" : "next"}>
+            {isRegister
+              ? pending
+                ? "Creating account…"
+                : "Create account"
+              : pending
+                ? "Signing in…"
+                : "Sign in"}
+          </ActionLabel>
         </button>
       </form>
       <p className="mt-6 border-t border-ink/8 pt-5 text-center text-sm text-ink-secondary">

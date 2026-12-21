@@ -1,3 +1,4 @@
+import { ActionLabel } from "../../../components/shared/action-label";
 import { PageError, FieldError } from "../../../components/shared/feedback";
 import { fieldProps } from "../../../lib/feedback";
 import Link from "next/link";
@@ -51,7 +52,9 @@ export default async function RoomDetails({
             {...fieldProps("date", error)}
           />
           <FieldError name="date" message={error} />
-          <button className="room-button">Show day</button>
+          <button className="room-button">
+            <ActionLabel icon="calendar">Show day</ActionLabel>
+          </button>
         </form>
       </>
     );
@@ -132,7 +135,9 @@ export default async function RoomDetails({
                 required
               />
             </label>
-            <button className="room-button">Show day</button>
+            <button className="room-button">
+              <ActionLabel icon="calendar">Show day</ActionLabel>
+            </button>
           </form>
         </div>
         {last > first && (

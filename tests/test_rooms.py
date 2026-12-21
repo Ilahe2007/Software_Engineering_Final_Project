@@ -22,6 +22,24 @@ def test_equipment_filter_needs_all_items(client, seeded):
     assert codes(client.get("/api/v1/rooms?equipment=projector,computers")) == ["B-204"]
 
 
+def test_any_requirement_matches_individual_filters_and_equipment(client, seeded, admin_headers):
+    url = "/api/v1/rooms?match=or"
+    assert codes(client.get(url)) == ["A-101", "B-204", "B-205"]
+    assert codes(client.get(url + "&building=a&room_type=lab")) == ["A-101", "B-204", "B-205"]
+    assert codes(client.get(url + "&equipment=computers,whiteboard")) == ["B-204", "B-205"]
+    assert codes(client.get(url + "&min_capacity=100&equipment=computers")) == ["A-101", "B-204"]
+    client.delete(f"/api/v1/rooms/{seeded['B-204']}", headers=admin_headers)
+    assert codes(client.get(url + "&building=B&equipment=computers")) == ["B-205"]
+    assert client.get("/api/v1/rooms?match=invalid").status_code == 400
+
+
+def test_or_groups_require_every_group(client, seeded):
+    query = "/api/v1/rooms?building=A&room_type=lab&equipment=projector"
+    assert codes(client.get(query + "&match=or,and")) == ["A-101", "B-204"]
+    assert codes(client.get(query + "&match=and,or")) == ["A-101"]
+    assert client.get(query + "&match=and,or,and").status_code == 400
+
+
 def test_bad_capacity_filter(client, seeded):
     response = client.get("/api/v1/rooms?min_capacity=many")
     assert response.status_code == 400

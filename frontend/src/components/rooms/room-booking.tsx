@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionLabel } from "../shared/action-label";
 import Link from "next/link";
 import { useState } from "react";
 import { useFeedback, FieldError } from "../shared/feedback";
@@ -65,7 +66,7 @@ export function RoomBooking({
         >
           <strong>Booking confirmed</strong>
           <Link href="/bookings" className="room-button">
-            My Bookings
+            <ActionLabel icon="calendar">My Bookings</ActionLabel>
           </Link>
         </div>
       ) : (
@@ -120,7 +121,9 @@ export function RoomBooking({
                         setUntil(slot.end.slice(11));
                       }}
                     >
-                      {slot.start.slice(11)} – {slot.end.slice(11)}
+                      <ActionLabel leading icon="clock">
+                        {slot.start.slice(11)} – {slot.end.slice(11)}
+                      </ActionLabel>
                     </button>
                   ))}
                 </div>
@@ -200,7 +203,9 @@ export function RoomBooking({
             </fieldset>
           </fieldset>
           <button className="room-button mt-6" disabled={pending || !available}>
-            {pending ? "Confirming…" : "Confirm booking"}
+            <ActionLabel icon="check">
+              {pending ? "Confirming…" : "Confirm booking"}
+            </ActionLabel>
           </button>
         </form>
       )}

@@ -13,7 +13,7 @@ export async function AdminSection({
 }: {
   path: string;
   title: string;
-  children: ReactNode;
+  children: ReactNode | ((adminId: number) => ReactNode);
 }) {
   const token = await requireToken(path);
   const response = await flaskAuthRequest("me", {
@@ -31,7 +31,7 @@ export async function AdminSection({
           {title}
         </h1>
         {isAdmin ? (
-          children
+          typeof children === "function" ? children(account.id) : children
         ) : (
           <PageError
             message={

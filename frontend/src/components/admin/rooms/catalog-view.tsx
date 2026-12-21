@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionLabel } from "../../shared/action-label";
 import { useToast } from "../../shared/feedback";
 import Link from "next/link";
 import { useState, useLayoutEffect, useRef } from "react";
@@ -95,17 +96,17 @@ export function CatalogView({
         </nav>
         {needsType ? (
           <Link
-            className="room-button expand-action inline-flex items-center transition-colors"
+            className="room-button inline-flex items-center transition-colors"
             href="/admin/rooms?tab=room-types"
           >
-            <span aria-hidden="true">+</span>Create a room type first
+            <ActionLabel icon="add">Create a room type first</ActionLabel>
           </Link>
         ) : (
           <button
-            className="room-button expand-action inline-flex items-center cursor-pointer transition-colors"
+            className="room-button inline-flex items-center cursor-pointer transition-colors"
             onClick={() => open({ mode: "create" })}
           >
-            <span aria-hidden="true">+</span>Add {tabs[category].singular}
+            <ActionLabel icon="add">Add {tabs[category].singular}</ActionLabel>
           </button>
         )}
       </div>
@@ -153,14 +154,18 @@ export function CatalogView({
                     className="min-h-10 cursor-pointer rounded-lg border border-ink/20 bg-white px-4 text-campus-700 transition-colors hover:border-campus-700"
                     onClick={() => open({ mode: "edit", item })}
                   >
-                    Edit<span className="sr-only"> {itemLabel(item)}</span>
+                    <ActionLabel icon="edit">
+                      Edit<span className="sr-only"> {itemLabel(item)}</span>
+                    </ActionLabel>
                   </button>
                   <button
                     className="min-h-10 cursor-pointer text-ink-secondary underline-offset-4 hover:text-red-800 hover:underline focus-visible:text-red-800"
                     onClick={() => open({ mode: "remove", item })}
                   >
-                    {remove}
-                    <span className="sr-only"> {itemLabel(item)}</span>
+                    <ActionLabel leading icon="trash">
+                      {remove}
+                      <span className="sr-only"> {itemLabel(item)}</span>
+                    </ActionLabel>
                   </button>
                 </div>
               </li>

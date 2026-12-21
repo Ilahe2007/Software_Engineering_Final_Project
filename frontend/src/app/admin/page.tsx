@@ -1,3 +1,4 @@
+import { ActionLabel } from "../../components/shared/action-label";
 import { FieldError, PageError } from "../../components/shared/feedback";
 import { fieldProps } from "../../lib/feedback";
 import { Counter } from "../../components/shared/motion";
@@ -118,7 +119,7 @@ export default async function AdminPage({
                 <FieldError name="date" message={dateError} />
               </label>
               <button className="room-button shrink-0 cursor-pointer transition-colors">
-                Show day
+                <ActionLabel icon="calendar">Show day</ActionLabel>
               </button>
             </form>
           )}

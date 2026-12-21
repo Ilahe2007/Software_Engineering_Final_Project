@@ -39,6 +39,7 @@ def availability():
       - {name: min_capacity, in: query, type: integer}
       - {name: room_type, in: query, type: string}
       - {name: equipment, in: query, type: string, description: "Comma separated"}
+      - {name: match, in: query, type: string, default: and, description: "and, or, or one comma-separated operator per gap in building, capacity, type, equipment order. OR groups alternatives. Date and time always apply."}
     responses:
       200: {description: Availability.}
       400: {description: Missing or invalid parameters.}

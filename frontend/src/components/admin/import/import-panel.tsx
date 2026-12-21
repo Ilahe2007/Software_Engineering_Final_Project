@@ -1,11 +1,15 @@
 "use client";
 
+import { ActionLabel } from "../../shared/action-label";
 import { ImportCourt } from "./import-court";
 import { ImportResults } from "./import-results";
 import { useRef, useState, useTransition, type FormEvent } from "react";
 
 import { useToast } from "../../shared/feedback";
-import { importActivities, type ImportResult } from "../../../app/admin/import/actions";
+import {
+  importActivities,
+  type ImportResult,
+} from "../../../app/admin/import/actions";
 
 export function ImportPanel() {
   const notify = useToast();
@@ -68,9 +72,11 @@ export function ImportPanel() {
           <a
             href="/sample-activities.csv"
             download
-            className="text-sm text-campus-700 underline underline-offset-4"
+            className="inline-block px-3 py-2 text-sm text-campus-700 underline underline-offset-4"
           >
-            Download sample CSV
+            <ActionLabel leading icon="download">
+              Download sample CSV
+            </ActionLabel>
           </a>
         </div>
         <p id="file-formats" className="mt-2 text-sm text-ink-secondary">
@@ -80,8 +86,7 @@ export function ImportPanel() {
           data-dragging={dragging}
           onDragOver={(event) => {
             event.preventDefault();
-            if (pending || !event.dataTransfer.types.includes("Files"))
-              return;
+            if (pending || !event.dataTransfer.types.includes("Files")) return;
             event.dataTransfer.dropEffect = "copy";
             setDragging(true);
           }}
@@ -123,11 +128,13 @@ export function ImportPanel() {
             className="relative z-10 mx-auto flex w-[76%] max-w-80 cursor-pointer flex-col items-center rounded-b-xl border border-t-0 border-dashed border-campus-700/50 bg-white px-4 py-3 text-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-campus-700 disabled:cursor-not-allowed disabled:opacity-60 sm:py-5"
           >
             <span className="text-sm font-semibold text-campus-700 underline underline-offset-4 sm:text-base">
-              {dragging
-                ? "Drop to select"
-                : file
-                  ? "Change file"
-                  : "Choose file"}
+              <ActionLabel leading icon="upload">
+                {dragging
+                  ? "Drop to select"
+                  : file
+                    ? "Change file"
+                    : "Choose file"}
+              </ActionLabel>
             </span>
             <span className="text-xs text-ink-secondary sm:mt-1 sm:text-sm">
               or drop a CSV or JSON here
@@ -193,7 +200,9 @@ export function ImportPanel() {
               className="reveal-panel inline-block"
               key={file ? "remove" : "undo"}
             >
-              {file ? "Remove file" : "Undo removal"}
+              <ActionLabel leading icon={file ? "trash" : "back"}>
+                {file ? "Remove file" : "Undo removal"}
+              </ActionLabel>
             </span>
           </button>
         )}
@@ -208,11 +217,12 @@ export function ImportPanel() {
         )}
         <div className="flex flex-col items-start gap-3 border-t border-ink/10 pt-4 sm:flex-row sm:items-center sm:justify-between">
           <button
-            className="room-button expand-action inline-flex w-full shrink-0 items-center justify-center disabled:cursor-not-allowed disabled:bg-raised disabled:text-ink-secondary disabled:opacity-100 sm:w-auto"
+            className="room-button inline-flex w-full shrink-0 items-center justify-center disabled:cursor-not-allowed disabled:bg-raised disabled:text-ink-secondary disabled:opacity-100 sm:w-auto"
             disabled={!file || !!error || pending || !!result}
           >
-            {!pending && <span aria-hidden="true">+</span>}
-            {pending ? "Importing…" : "Import activities"}
+            <ActionLabel icon="upload">
+              {pending ? "Importing…" : "Import activities"}
+            </ActionLabel>
           </button>
         </div>
       </form>

@@ -34,7 +34,7 @@ def _token_response(user):
 @bp.post("/register")
 @rate_limited("register")
 def register():
-    """Create a student account.
+    """Create a student account or verify an optional admin registration password.
     ---
     tags: [Auth]
     parameters:
@@ -44,15 +44,20 @@ def register():
         schema:
           type: object
           required: [email, password, full_name]
+          properties:
+            email: {type: string, format: email}
+            password: {type: string, format: password}
+            full_name: {type: string}
+            admin_password: {type: string, format: password, description: "Leave empty for student registration."}
           example: {email: "ali@ufaz.az", password: "a-long-passphrase", full_name: "Ali Aliyev"}
     responses:
-      201: {description: Account created. The role is always "student".}
+      201: {description: Student or verified administrator account created.}
       400: {description: Invalid data, weak password, or a field that is not allowed (e.g. role).}
       409: {description: An account with this email already exists.}
       429: {description: Too many registrations from this IP; see the Retry-After header.}
     """
     data = validate_registration(request.get_json(silent=True))
-    user = auth.register(data["email"], data["password"], data["full_name"])
+    user = auth.register(**data)
     return jsonify(user.to_dict()), 201
 
 

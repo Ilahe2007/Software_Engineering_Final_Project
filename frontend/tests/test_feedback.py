@@ -1,5 +1,6 @@
 """Exercise the production UI against a temporary Flask database."""
 import os
+import re
 import secrets
 import socket
 import subprocess
@@ -66,15 +67,27 @@ def site():
 def sign_in(app, page, *, admin=False):
     email = "reviewer@example.test"
     password = secrets.token_urlsafe(24)
-    account = app.test_client().post("/api/v1/auth/register", json={
-        "email": email, "password": password, "full_name": "Demo Reviewer",
-    })
-    assert account.status_code == 201
     if admin:
-        with app.app_context():
-            db.session.get(User, account.json["id"]).role = "admin"
-            db.session.commit()
-    page.goto("/login")
+        secret = secrets.token_urlsafe(24)
+        app.config["ADMIN_REGISTRATION_PASSWORD"] = secret
+        page.goto("/register")
+        page.locator("input[name=full_name]").fill("Demo Reviewer")
+        page.locator("input[name=email]").fill(email)
+        page.locator("input[name=password]").fill(password)
+        invitation = page.locator("input[name=admin_password]")
+        invitation.fill("incorrect")
+        page.get_by_role("button", name="Create account").click()
+        expect(page.locator("#admin_password-error")).to_contain_text("Incorrect admin password")
+        invitation.fill(secret)
+        page.get_by_role("button", name="Create account").click()
+        page.wait_for_url("**/login")
+    else:
+        account = app.test_client().post("/api/v1/auth/register", json={
+            "email": email, "password": password, "full_name": "Demo Reviewer",
+        })
+        assert account.status_code == 201
+        page.goto("/login")
+    expect(page.locator("input[name=admin_password]")).to_have_count(0)
     page.locator("input[name=email]").fill(email)
     page.locator("input[name=password]").fill(password)
     page.get_by_role("button", name="Sign in").click()
@@ -107,6 +120,17 @@ def test_admin_import_adjust_and_publish(site):
     page.set_viewport_size({"width": 1280, "height": 900})
     sign_in(app, page, admin=True)
     page.goto("/admin/import")
+    download = page.get_by_role("link", name="Download sample CSV")
+    for control in (page.get_by_role("button", name="Choose file"), download):
+        control.hover(position={"x": 16, "y": 12})
+        expect(control).to_have_css("translate", "none")
+        expect(control.locator(".action-label svg")).to_have_css("opacity", "1")
+        assert control.locator(".action-label").evaluate(
+            "label => label.querySelector('svg').getBoundingClientRect().right < label.getBoundingClientRect().left"
+        )
+    with page.expect_download() as sample:
+        download.click()
+    assert sample.value.suggested_filename == "sample-activities.csv"
     page.locator("input[type=file]").set_input_files(FRONTEND / "public" / "sample-activities.csv")
     page.get_by_role("button", name="Import activities").click()
     page.get_by_text("Open Schedule").click()
@@ -122,6 +146,93 @@ def test_admin_import_adjust_and_publish(site):
     with app.app_context():
         activities = db.session.query(Activity).order_by(Activity.id).all()
         assert [(a.status, a.room_id) for a in activities] == [("published", 2), ("published", 1)]
+
+
+def test_admin_can_promote_student_to_teacher(site):
+    app, page = site
+    email = "instructor@example.test"
+    student = app.test_client().post("/api/v1/auth/register", json={
+        "email": email, "password": secrets.token_urlsafe(24), "full_name": "New Instructor",
+    })
+    assert student.status_code == 201
+    sign_in(app, page, admin=True)
+    page.goto("/admin")
+    page.get_by_role("link", name="Users", exact=True).click()
+    expect(page.get_by_text("Demo Reviewer (you)")).to_be_visible()
+    expect(page.get_by_label("Role for reviewer@example.test")).to_have_count(0)
+    query = page.get_by_label("Name or email")
+    query.fill("no such user")
+    expect(page.get_by_text("0 accounts", exact=True)).to_be_visible()
+    expect(query).to_be_focused()
+    clear = page.get_by_role("button", name="Clear", exact=True)
+    clear.hover()
+    expect(clear.locator('.action-label[data-leading="true"] svg')).to_have_css("opacity", "1")
+    expect(clear).to_have_css("translate", "none")
+    clear.click()
+    expect(query).to_have_value("")
+    expect(page.get_by_text("2 accounts", exact=True)).to_be_visible()
+    page.locator("select[name=role]").select_option("admin")
+    expect(page.get_by_text("New Instructor")).not_to_be_visible()
+    clear.click()
+    expect(page.get_by_text("2 accounts", exact=True)).to_be_visible()
+    query.fill(email)
+    expect(page.get_by_text("1 account", exact=True)).to_be_visible()
+    editor = page.get_by_label("Role for " + email)
+    editor.select_option("teacher")
+    page.get_by_role("button", name="Cancel", exact=True).click()
+    expect(editor).to_have_value("student")
+    editor.select_option("teacher")
+    page.get_by_role("button", name="Confirm change").click()
+    expect(page.get_by_text("Role updated.", exact=False)).to_be_visible()
+    page.reload()
+    expect(editor).to_have_value("teacher")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    with app.app_context():
+        assert db.session.get(User, student.json["id"]).role == "teacher"
+
+
+def test_filter_mode_and_button_feedback(site):
+    _, page = site
+    page.goto("/rooms")
+    page.locator("summary").click()
+    page.locator("input[name=min_capacity]").fill("50")
+    page.get_by_label("Projector").check()
+    search = page.get_by_role("button", name="Find rooms")
+    icon = search.locator(".action-label svg")
+    initial_width = search.bounding_box()["width"]
+    search.hover(position={"x": 12, "y": 14})
+    expect(icon).to_have_css("opacity", "1")
+    assert search.bounding_box()["width"] > initial_width + 10
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert search.locator(".action-label").evaluate(
+        "label => label.querySelector('svg').getBoundingClientRect().left > label.getBoundingClientRect().right"
+    )
+    expect(search).to_have_attribute("style", re.compile(r"--lean-x: -"))
+    page.emulate_media(reduced_motion="reduce")
+    expect(search).to_have_css("translate", "none")
+    search.click()
+    expect(page.get_by_text("0 rooms found")).to_be_visible()
+    page.locator("summary").click()
+    page.get_by_label("Whiteboard").check()
+    page.get_by_role("button", name="AND between 50+ seats and Projector").click()
+    expect(page.get_by_role("button", name="AND between Projector and Whiteboard")).to_be_visible()
+    search.click()
+    expect(page.get_by_text("1 room found")).to_be_visible()
+    assert "match=or%2Cand" in page.url
+    page.get_by_role("link", name="View room B-201").click()
+    page.get_by_role("link", name="Room finder", exact=False).last.click()
+    expect(page.get_by_role("button", name="OR between 50+ seats and Projector")).to_be_visible()
+    page.get_by_role("button", name="Remove Projector").click()
+    expect(page.get_by_text("0 rooms found")).to_be_visible()
+    page.get_by_role("button", name="AND between 50+ seats and Whiteboard").click()
+    expect(page.get_by_text("1 room found")).to_be_visible()
+    page.locator("summary").click()
+    page.get_by_role("button", name="Remove Whiteboard").click()
+    expect(page.get_by_label("Whiteboard")).not_to_be_checked()
+    page.get_by_text("Clear filters", exact=True).click()
+    page.wait_for_url("**/rooms")
+    page.locator("summary").click()
+    expect(page.get_by_role("group", name="Selected room requirements")).to_have_count(0)
 
 
 def test_feedback(site):
@@ -191,6 +302,23 @@ def test_feedback(site):
     click("Confirm cancellation")
     notice("success", "Booking cancelled")
     page.goto("/profile")
+    page.set_viewport_size({"width": 1280, "height": 900})
+    for name in ("Sign out", "Delete account"):
+        action = page.get_by_role("button", name=name, exact=True)
+        original_width = action.bounding_box()["width"]
+        action.hover(position={"x": 6, "y": 12})
+        expect(action).to_have_css("translate", "none")
+        expect(action.locator(".action-label svg")).to_have_css("opacity", "1")
+        assert action.bounding_box()["width"] > original_width + 10
+        action.hover(position={"x": original_width - 6, "y": 12})
+        expect(action).not_to_have_attribute("style", re.compile(r"--lean-"))
+        expect(action).to_have_css("translate", "none")
+        assert action.locator(".action-label").evaluate(
+            "label => label.querySelector('svg').getBoundingClientRect().right < label.getBoundingClientRect().left"
+        )
+    card = page.locator("main section").first.bounding_box()
+    assert abs(card["x"] + card["width"] / 2 - 640) < 1
+    page.set_viewport_size({"width": 360, "height": 800})
     click("Save password")
     expect(page.locator("#current_password-error")).to_contain_text("required")
     expect(page.locator("#new_password-error")).to_contain_text("required")
@@ -240,7 +368,7 @@ def test_feedback(site):
     page.get_by_label("projector").check()
     page.get_by_label("whiteboard").check()
     click("Find rooms")
-    expect(filters).to_contain_text("Projector")
+    expect(page.get_by_role("button", name="Remove Projector")).to_be_visible()
     expect(page.get_by_role("link", name="View room B-201")).to_be_visible()
     page.set_viewport_size({"width": 320, "height": 800})
     filters.click()
