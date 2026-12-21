@@ -72,7 +72,9 @@ export default async function RoomFinder({
   const [allRooms, types, items] = await catalog;
   return (
     <>
-      <h1 className="text-4xl font-semibold tracking-tight">Room finder</h1>
+      <h1 className="text-4xl font-semibold tracking-tight">
+        Find a room on campus
+      </h1>
       <RoomFilters
         filters={filters}
         hasQuery={Object.keys(params).length > 0}
