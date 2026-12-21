@@ -73,7 +73,7 @@ export default async function RoomFinder({
   return (
     <>
       <h1 className="text-4xl font-semibold tracking-tight">
-        Find a room on campus
+        Find an avaiable room on campus
       </h1>
       <RoomFilters
         filters={filters}
