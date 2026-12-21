@@ -78,3 +78,7 @@ def test_unknown_url_returns_json_404(client):
     response = client.get("/does-not-exist")
     assert response.status_code == 404
     assert response.get_json()["error"] == "Not Found"
+
+
+def test_demo_ci_blocks_failing_change():
+    assert 1 == 2  # deliberately broken for the video
