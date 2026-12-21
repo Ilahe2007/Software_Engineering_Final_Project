@@ -1,8 +1,4 @@
-"""`flask create-admin`: the only way to create the first administrator.
-
-Registration through the API always gives the role "student", so an admin
-account can only be made by someone with access to the server.
-"""
+"""Create an administrator from the server without a shared sign-up password."""
 import click
 from flask.cli import with_appcontext
 from werkzeug.exceptions import Conflict

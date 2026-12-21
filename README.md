@@ -60,12 +60,12 @@ Everyone can browse rooms; only admins can change them. All paths start with `/a
 
 **Filters for `GET /rooms`** (they can be combined, upper/lower case does not matter):
 
-| Filter         | Example                         | Meaning                                                        |
-| -------------- | ------------------------------- | -------------------------------------------------------------- |
-| `building`     | `building=B`                    | Rooms in building B                                            |
-| `min_capacity` | `min_capacity=30`               | At least 30 seats                                              |
-| `room_type`    | `room_type=lab`                 | Only labs                                                      |
-| `equipment`    | `equipment=projector,computers` | Each item is a separate requirement                            |
+| Filter         | Example                         | Meaning                                                                     |
+| -------------- | ------------------------------- | --------------------------------------------------------------------------- |
+| `building`     | `building=B`                    | Rooms in building B                                                         |
+| `min_capacity` | `min_capacity=30`               | At least 30 seats                                                           |
+| `room_type`    | `room_type=lab`                 | Only labs                                                                   |
+| `equipment`    | `equipment=projector,computers` | Each item is a separate requirement                                         |
 | `match`        | `match=or,and`                  | One operator per gap, or a single operator for all gaps. Defaults to `and`. |
 
 In Room Finder, click the **AND** or **OR** between two filters to change
@@ -118,7 +118,18 @@ Register with `POST /api/v1/auth/register`, log in with `POST /api/v1/auth/login
 then send the token as `Authorization: Bearer <access_token>`. In Swagger UI
 (`/docs/`) click **Authorize** and paste `Bearer <access_token>`.
 
-New accounts are always students. Create the first admin on the server:
+Sign-up creates a student when the optional `admin_password` is blank or
+omitted. To enable admin sign-up, set `ADMIN_REGISTRATION_PASSWORD` in the
+local root `.env` or the deployed API environment and restart Flask. Anyone
+with this shared secret can create an administrator. Leave it unset to disable
+this option. Incorrect entries return a field error and create no account.
+Sign in with your personal password.
+
+Teachers register as students. An administrator can open **Admin → Users**
+(`/admin/users`), search by name or email, select **Teacher** and confirm.
+Changing roles signs the affected account out of all sessions.
+
+Alternatively, create the first admin on the server:
 
 ```bash
 cd src

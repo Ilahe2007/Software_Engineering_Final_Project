@@ -1,6 +1,7 @@
 """Registration, login, tokens and roles, including the attacks they must resist."""
 import base64
 import json
+import secrets
 from datetime import datetime, timedelta, timezone
 
 import jwt
@@ -40,6 +41,31 @@ def test_register_creates_a_student(client):
     assert body["email"] == "ali@ufaz.az"
     assert body["role"] == "student"
     assert "password" not in body and "password_hash" not in body
+
+
+def test_admin_registration_requires_configured_secret(app, client):
+    secret = secrets.token_urlsafe(24)
+    payload = {**NEW_USER, "admin_password": secret}
+    assert client.post(REGISTER, json=payload).status_code == 400
+    app.config["ADMIN_REGISTRATION_PASSWORD"] = secret
+    for invalid in (False, None, 123, "incorrect", secret + " "):
+        response = client.post(REGISTER, json={**payload, "admin_password": invalid})
+        assert response.status_code == 400
+        assert "admin_password" in response.json["details"]
+    assert db.session.scalar(db.select(User.id)) is None
+    response = client.post(REGISTER, json=payload)
+    assert response.status_code == 201
+    assert response.json["role"] == "admin"
+    assert secret not in response.get_data(as_text=True)
+    assert _login(client, NEW_USER["email"], NEW_USER["password"]).json["user"]["role"] == "admin"
+    assert _login(client, NEW_USER["email"], secret).status_code == 401
+
+
+def test_empty_admin_password_creates_student(app, client):
+    app.config["ADMIN_REGISTRATION_PASSWORD"] = secrets.token_urlsafe(24)
+    response = client.post(REGISTER, json={**NEW_USER, "admin_password": ""})
+    assert response.status_code == 201
+    assert response.json["role"] == "student"
 
 
 def test_password_is_stored_only_as_a_salted_hash(client):

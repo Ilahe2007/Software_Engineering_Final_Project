@@ -15,7 +15,7 @@ async function authenticate(
   const fields =
     endpoint === "login"
       ? ["email", "password"]
-      : ["email", "password", "full_name"];
+      : ["email", "password", "full_name", "admin_password"];
   const response = await flaskAuthRequest(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

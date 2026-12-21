@@ -4,7 +4,7 @@ import re
 from ..errors import ValidationError
 from ..models import ROLES
 
-REGISTER_FIELDS = {"email", "password", "full_name"}
+REGISTER_FIELDS = {"email", "password", "full_name", "admin_password"}
 LOGIN_FIELDS = {"email", "password"}
 PASSWORD_CHANGE_FIELDS = {"current_password", "new_password"}
 ACCOUNT_DELETION_FIELDS = {"password"}
@@ -72,7 +72,7 @@ def _check_password_strength(password, email, errors, field="password"):
 
 
 def validate_registration(data):
-    """Returns {"email", "password", "full_name"}. Raises ValidationError listing every problem."""
+    """Validate account fields without accepting a client-selected role."""
     errors = _require_object(data, REGISTER_FIELDS)
     email = _clean_email(data.get("email"), errors)
 
@@ -84,10 +84,13 @@ def validate_registration(data):
 
     password = data.get("password")
     _check_password_strength(password, email, errors)
+    admin_password = data.get("admin_password", "")
+    if not isinstance(admin_password, str):
+        errors["admin_password"] = "Enter a valid admin password."
 
     if errors:
         raise ValidationError(errors)
-    return {"email": email, "password": password, "full_name": full_name.strip()}
+    return {"email": email, "password": password, "full_name": full_name.strip(), "admin_password": admin_password}
 
 
 def validate_login(data):

@@ -8,6 +8,7 @@ from werkzeug.exceptions import Conflict, Forbidden, NotFound, TooManyRequests, 
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from ..bookings.service import publish_booking_event
+from ..errors import ValidationError
 from ..models import User
 from ..repositories import BookingRepository, UserRepository
 
@@ -30,8 +31,13 @@ class AuthService:
         self._users = users or UserRepository()
         self._bookings = bookings or BookingRepository()
 
-    def register(self, email, password, full_name, role="student"):
-        """New accounts are always students unless an admin creates them (see cli.py)."""
+    def register(self, email, password, full_name, role="student", *, admin_password=""):
+        """Public signup defaults to student. The trusted CLI supplies role directly."""
+        if admin_password:
+            expected = current_app.config["ADMIN_REGISTRATION_PASSWORD"]
+            if not expected or not secrets.compare_digest(admin_password.encode(), expected.encode()):
+                raise ValidationError({"admin_password": "Incorrect admin password."})
+            role = "admin"
         if self._users.get_by_email(email):
             raise Conflict("An account with this email already exists.")
         user = User(

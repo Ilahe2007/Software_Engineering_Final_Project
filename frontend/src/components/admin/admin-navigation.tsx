@@ -8,6 +8,7 @@ const sections = [
   { href: "/admin/rooms", label: "Room catalog" },
   { href: "/admin/import", label: "Academic import" },
   { href: "/admin/schedule", label: "Schedule" },
+  { href: "/admin/users", label: "Users" },
   { href: "/admin/audit-log", label: "Audit log" },
 ];
 

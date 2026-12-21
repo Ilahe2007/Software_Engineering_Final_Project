@@ -67,15 +67,27 @@ def site():
 def sign_in(app, page, *, admin=False):
     email = "reviewer@example.test"
     password = secrets.token_urlsafe(24)
-    account = app.test_client().post("/api/v1/auth/register", json={
-        "email": email, "password": password, "full_name": "Demo Reviewer",
-    })
-    assert account.status_code == 201
     if admin:
-        with app.app_context():
-            db.session.get(User, account.json["id"]).role = "admin"
-            db.session.commit()
-    page.goto("/login")
+        secret = secrets.token_urlsafe(24)
+        app.config["ADMIN_REGISTRATION_PASSWORD"] = secret
+        page.goto("/register")
+        page.locator("input[name=full_name]").fill("Demo Reviewer")
+        page.locator("input[name=email]").fill(email)
+        page.locator("input[name=password]").fill(password)
+        invitation = page.locator("input[name=admin_password]")
+        invitation.fill("incorrect")
+        page.get_by_role("button", name="Create account").click()
+        expect(page.locator("#admin_password-error")).to_contain_text("Incorrect admin password")
+        invitation.fill(secret)
+        page.get_by_role("button", name="Create account").click()
+        page.wait_for_url("**/login")
+    else:
+        account = app.test_client().post("/api/v1/auth/register", json={
+            "email": email, "password": password, "full_name": "Demo Reviewer",
+        })
+        assert account.status_code == 201
+        page.goto("/login")
+    expect(page.locator("input[name=admin_password]")).to_have_count(0)
     page.locator("input[name=email]").fill(email)
     page.locator("input[name=password]").fill(password)
     page.get_by_role("button", name="Sign in").click()
@@ -134,6 +146,49 @@ def test_admin_import_adjust_and_publish(site):
     with app.app_context():
         activities = db.session.query(Activity).order_by(Activity.id).all()
         assert [(a.status, a.room_id) for a in activities] == [("published", 2), ("published", 1)]
+
+
+def test_admin_can_promote_student_to_teacher(site):
+    app, page = site
+    email = "instructor@example.test"
+    student = app.test_client().post("/api/v1/auth/register", json={
+        "email": email, "password": secrets.token_urlsafe(24), "full_name": "New Instructor",
+    })
+    assert student.status_code == 201
+    sign_in(app, page, admin=True)
+    page.goto("/admin")
+    page.get_by_role("link", name="Users", exact=True).click()
+    expect(page.get_by_text("Demo Reviewer (you)")).to_be_visible()
+    expect(page.get_by_label("Role for reviewer@example.test")).to_have_count(0)
+    query = page.get_by_label("Name or email")
+    query.fill("no such user")
+    expect(page.get_by_text("0 accounts", exact=True)).to_be_visible()
+    expect(query).to_be_focused()
+    clear = page.get_by_role("button", name="Clear", exact=True)
+    clear.hover()
+    expect(clear.locator('.action-label[data-leading="true"] svg')).to_have_css("opacity", "1")
+    expect(clear).to_have_css("translate", "none")
+    clear.click()
+    expect(query).to_have_value("")
+    expect(page.get_by_text("2 accounts", exact=True)).to_be_visible()
+    page.locator("select[name=role]").select_option("admin")
+    expect(page.get_by_text("New Instructor")).not_to_be_visible()
+    clear.click()
+    expect(page.get_by_text("2 accounts", exact=True)).to_be_visible()
+    query.fill(email)
+    expect(page.get_by_text("1 account", exact=True)).to_be_visible()
+    editor = page.get_by_label("Role for " + email)
+    editor.select_option("teacher")
+    page.get_by_role("button", name="Cancel", exact=True).click()
+    expect(editor).to_have_value("student")
+    editor.select_option("teacher")
+    page.get_by_role("button", name="Confirm change").click()
+    expect(page.get_by_text("Role updated.", exact=False)).to_be_visible()
+    page.reload()
+    expect(editor).to_have_value("teacher")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    with app.app_context():
+        assert db.session.get(User, student.json["id"]).role == "teacher"
 
 
 def test_filter_mode_and_button_feedback(site):

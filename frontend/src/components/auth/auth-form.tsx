@@ -14,6 +14,11 @@ type AuthFormProps = {
 };
 
 const fields = {
+  admin_password: {
+    label: "Admin password (optional)",
+    type: "password",
+    autoComplete: "off",
+  },
   full_name: { label: "Full name", type: "text", autoComplete: "name" },
   email: { label: "Email", type: "email", autoComplete: "email" },
   password: {
@@ -30,12 +35,13 @@ export function AuthForm({ mode, next }: AuthFormProps) {
   );
   const [values, setValues] = useState({
     full_name: "",
+    admin_password: "",
     email: "",
     password: "",
   });
   const [showPassword, setShowPassword] = useState(false);
   const fieldNames = isRegister
-    ? (["full_name", "email", "password"] as const)
+    ? (["full_name", "email", "password", "admin_password"] as const)
     : (["email", "password"] as const);
 
   return (
@@ -55,6 +61,7 @@ export function AuthForm({ mode, next }: AuthFormProps) {
           const describedBy =
             [
               passwordGuidance ? "password-guide" : null,
+              name === "admin_password" ? "admin-guide" : null,
               error ? name + "-error" : null,
             ]
               .filter(Boolean)
@@ -76,7 +83,7 @@ export function AuthForm({ mode, next }: AuthFormProps) {
                   autoComplete={
                     passwordGuidance ? "new-password" : field.autoComplete
                   }
-                  required
+                  required={name !== "admin_password"}
                   value={values[name]}
                   onChange={(event) =>
                     setValues({ ...values, [name]: event.target.value })
@@ -135,6 +142,11 @@ export function AuthForm({ mode, next }: AuthFormProps) {
                   className="mt-2 text-sm leading-relaxed text-ink-secondary"
                 >
                   {passwordGuide}
+                </p>
+              )}
+              {name === "admin_password" && (
+                <p id="admin-guide" className="mt-2 text-sm text-ink-secondary">
+                  Leave blank to register as a student.
                 </p>
               )}
               {error && (
