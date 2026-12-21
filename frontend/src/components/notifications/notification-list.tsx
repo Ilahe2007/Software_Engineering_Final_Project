@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionLabel } from "../shared/action-label";
 import { useToast, PageError } from "../shared/feedback";
 import Link from "next/link";
 import { useState, useTransition } from "react";
@@ -118,7 +119,9 @@ export function NotificationList({
           onClick={loadMore}
           disabled={pending}
         >
-          {pending ? "Loading…" : failed ? "Try again" : "Load more"}
+          <ActionLabel icon={failed ? "refresh" : "down"}>
+            {pending ? "Loading…" : failed ? "Try again" : "Load more"}
+          </ActionLabel>
         </button>
       )}
     </>

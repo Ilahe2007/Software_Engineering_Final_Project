@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import { ToastProvider } from "../components/shared/feedback";
+import { ButtonMotion } from "../components/shared/button-motion";
 import "./globals.css";
 
 const plexSans = IBM_Plex_Sans({
@@ -25,6 +26,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${plexSans.variable} ${plexMono.variable}`}>
       <body className="bg-paper font-sans text-ink antialiased">
+        <ButtonMotion />
         <ToastProvider>{children}</ToastProvider>
       </body>
     </html>

@@ -36,7 +36,8 @@ def list_rooms():
       - {name: building, in: query, type: string, description: "Exact building name, e.g. B"}
       - {name: min_capacity, in: query, type: integer, description: "Rooms with at least this many seats"}
       - {name: room_type, in: query, type: string, description: "e.g. lecture_hall, lab, classroom"}
-      - {name: equipment, in: query, type: string, description: "Comma separated, the room must have all of them, e.g. projector,computers"}
+      - {name: equipment, in: query, type: string, description: "Comma separated, e.g. projector,computers"}
+      - {name: match, in: query, type: string, default: and, description: "Use a single operator or a list such as or,and in building, capacity, type, equipment order. Each equipment item counts separately. OR groups alternatives."}
     responses:
       200:
         description: Matching active rooms.

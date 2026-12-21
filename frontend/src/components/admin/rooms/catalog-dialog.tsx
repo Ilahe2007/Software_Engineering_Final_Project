@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionLabel } from "../../shared/action-label";
 import { useEffect, useRef } from "react";
 import { FieldError, useFeedback } from "../../shared/feedback";
 import { fieldProps } from "../../../lib/feedback";
@@ -139,7 +140,9 @@ export function CatalogDialog({
             disabled={pending}
             onClick={() => onClose("")}
           >
-            Cancel
+            <ActionLabel leading icon="back">
+              Cancel
+            </ActionLabel>
           </button>
           <button
             disabled={pending}
@@ -149,7 +152,9 @@ export function CatalogDialog({
                 : "room-button"
             }
           >
-            {pending ? "Saving…" : removing ? action : "Save changes"}
+            <ActionLabel icon={removing ? "trash" : "check"}>
+              {pending ? "Saving…" : removing ? action : "Save changes"}
+            </ActionLabel>
           </button>
         </div>
       </form>

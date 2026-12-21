@@ -1,5 +1,5 @@
 """All database access for rooms, room types and equipment."""
-from sqlalchemy import func
+from sqlalchemy import func, or_
 
 from ..extensions import db
 from ..models import Equipment, Room, RoomType
@@ -7,20 +7,29 @@ from ..models import Equipment, Room, RoomType
 
 class RoomRepository:
     def list_rooms(self, building=None, min_capacity=None, room_type=None,
-                   equipment=None, include_inactive=False):
+                   equipment=None, include_inactive=False, match="and"):
         query = db.select(Room).order_by(Room.building, Room.code)
         if not include_inactive:
             query = query.where(Room.is_active.is_(True))
-        # Text filters ignore upper/lower case: building=b finds building "B".
+        requirements = []
         if building:
-            query = query.where(func.lower(Room.building) == building.lower())
+            requirements.append(func.lower(Room.building) == building.lower())
         if min_capacity is not None:
-            query = query.where(Room.capacity >= min_capacity)
+            requirements.append(Room.capacity >= min_capacity)
         if room_type:
-            query = query.join(Room.room_type).where(func.lower(RoomType.name) == room_type.lower())
-        # The room must have every piece of equipment asked for, not just one.
+            requirements.append(Room.room_type.has(func.lower(RoomType.name) == room_type.lower()))
         for name in equipment or []:
-            query = query.where(Room.equipment.any(func.lower(Equipment.name) == name.lower()))
+            requirements.append(Room.equipment.any(func.lower(Equipment.name) == name.lower()))
+        if requirements:
+            # OR links alternatives within one group. All groups must match.
+            links = match.split(",") if "," in match else [match] * (len(requirements) - 1)
+            group = [requirements[0]]
+            for link, condition in zip(links, requirements[1:], strict=True):
+                if link == "and":
+                    query = query.where(or_(*group))
+                    group = []
+                group.append(condition)
+            query = query.where(or_(*group))
         return list(db.session.scalars(query))
 
     def get(self, room_id):

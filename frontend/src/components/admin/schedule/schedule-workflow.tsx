@@ -1,8 +1,13 @@
 "use client";
 
+import { ActionLabel } from "../../shared/action-label";
 import { useToast } from "../../shared/feedback";
 import { useState, useTransition } from "react";
-import { generateSchedule, publishSchedule, reassignRoom } from "../../../app/admin/schedule/actions";
+import {
+  generateSchedule,
+  publishSchedule,
+  reassignRoom,
+} from "../../../app/admin/schedule/actions";
 import { parseRecipients, type Review } from "./review";
 import { ReviewTable } from "./review-table";
 import { PublishConfirmation } from "./publish-confirmation";
@@ -160,12 +165,13 @@ export function ScheduleWorkflow() {
               assignments before publishing.
             </p>
             <button
-              className="room-button expand-action inline-flex items-center"
+              className="room-button inline-flex items-center"
               disabled={pending}
               onClick={generate}
             >
-              {!pending && <span aria-hidden="true">+</span>}
-              {pending ? "Generating…" : "Generate"}
+              <ActionLabel icon="add">
+                {pending ? "Generating…" : "Generate"}
+              </ActionLabel>
             </button>
           </section>
         ) : stage === "Review" ? (
@@ -187,14 +193,16 @@ export function ScheduleWorkflow() {
                 disabled={pending}
                 onClick={generate}
               >
-                Generate again
+                <ActionLabel leading icon="refresh">
+                  Generate again
+                </ActionLabel>
               </button>
               <button
                 className="room-button"
                 disabled={!ready || pending}
                 onClick={() => moveTo("Publish")}
               >
-                Publish
+                <ActionLabel icon="publish">Publish</ActionLabel>
               </button>
             </div>
           </>

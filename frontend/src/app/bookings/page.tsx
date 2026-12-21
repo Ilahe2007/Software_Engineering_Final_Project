@@ -1,3 +1,4 @@
+import { ActionLabel } from "../../components/shared/action-label";
 import Link from "next/link";
 import { AccountNavigation } from "../../components/navigation/account-navigation";
 import { BookingControls } from "../../components/bookings/booking-controls";
@@ -47,7 +48,7 @@ export default async function MyBookings() {
           <div className="rounded-xl border border-ink/15 bg-white p-6">
             <p className="mb-4">You have no bookings yet.</p>
             <Link href="/rooms" className="inline-block room-button">
-              Find a room
+              <ActionLabel icon="search">Find a room</ActionLabel>
             </Link>
           </div>
         ) : (

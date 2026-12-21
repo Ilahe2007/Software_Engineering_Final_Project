@@ -66,6 +66,14 @@ def test_free_rooms_with_filters(client, busy):
     assert [r["code"] for r in client.get(url).get_json()["free_rooms"]] == ["B-204"]
 
 
+def test_any_requirement_keeps_time_window_mandatory(client, busy):
+    url = "/api/v1/availability?match=or&room_type=lab&building=A"
+    day = client.get(url + "&date=2026-12-01").json
+    assert len(day["rooms"]) == 3
+    window = client.get(url + "&start=2026-12-01T11:00&end=2026-12-01T15:00").json
+    assert [room["code"] for room in window["free_rooms"]] == ["B-205"]
+
+
 def test_window_outside_opening_hours(client, busy):
     response = client.get("/api/v1/availability?start=2026-12-01T19:00&end=2026-12-01T21:00")
     assert response.status_code == 400

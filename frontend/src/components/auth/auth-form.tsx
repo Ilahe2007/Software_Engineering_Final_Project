@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionLabel } from "../shared/action-label";
 import Link from "next/link";
 import { useState } from "react";
 import { register, signIn } from "../../app/auth-actions";
@@ -153,13 +154,15 @@ export function AuthForm({ mode, next }: AuthFormProps) {
           disabled={pending}
           className="w-full rounded-[10px] bg-campus-700 px-4 py-3 text-base font-medium text-white transition-colors hover:bg-campus-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-campus-700 disabled:cursor-wait disabled:opacity-70"
         >
-          {isRegister
-            ? pending
-              ? "Creating account…"
-              : "Create account"
-            : pending
-              ? "Signing in…"
-              : "Sign in"}
+          <ActionLabel icon={isRegister ? "add" : "next"}>
+            {isRegister
+              ? pending
+                ? "Creating account…"
+                : "Create account"
+              : pending
+                ? "Signing in…"
+                : "Sign in"}
+          </ActionLabel>
         </button>
       </form>
       <p className="mt-6 border-t border-ink/8 pt-5 text-center text-sm text-ink-secondary">

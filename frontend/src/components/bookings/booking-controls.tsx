@@ -1,4 +1,5 @@
 "use client";
+import { ActionLabel } from "../shared/action-label";
 import { useState } from "react";
 import { useFeedback, FieldError } from "../shared/feedback";
 import { fieldProps } from "../../lib/feedback";
@@ -23,13 +24,13 @@ export function BookingControls({ booking }: { booking: Booking }) {
             className="py-2 text-campus-700 underline"
             onClick={() => setMode("move")}
           >
-            Reschedule
+            <ActionLabel leading icon="clock">Reschedule</ActionLabel>
           </button>
           <button
             className="py-2 text-red-800 underline"
             onClick={() => setMode("cancel")}
           >
-            Cancel booking
+            <ActionLabel leading icon="close">Cancel booking</ActionLabel>
           </button>
         </div>
       )}
@@ -96,14 +97,16 @@ function EditBooking({
           }
           disabled={pending}
         >
-          {pending
-            ? "Saving…"
-            : cancel
-              ? "Confirm cancellation"
-              : "Save new time"}
+          <ActionLabel icon="check">
+            {pending
+              ? "Saving…"
+              : cancel
+                ? "Confirm cancellation"
+                : "Save new time"}
+          </ActionLabel>
         </button>
         <button type="button" onClick={close} disabled={pending}>
-          Keep booking
+          <ActionLabel leading icon="back">Keep booking</ActionLabel>
         </button>
       </div>
     </form>

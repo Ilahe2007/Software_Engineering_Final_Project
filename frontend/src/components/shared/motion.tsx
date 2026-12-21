@@ -164,25 +164,3 @@ export function RoomResults({ children }: { children: ReactNode }) {
     </ul>
   );
 }
-
-export function FindRoomsButton() {
-  return (
-    <span
-      className="find-action inline-flex"
-      onPointerMove={(event) => {
-        if (event.pointerType !== "mouse") return;
-        const box = event.currentTarget.getBoundingClientRect();
-        event.currentTarget.style.setProperty(
-          "--lean-x",
-          (event.clientX - box.left - box.width / 2) * 0.07 + "px",
-        );
-        event.currentTarget.style.setProperty(
-          "--lean-y",
-          (event.clientY - box.top - box.height / 2) * 0.1 + "px",
-        );
-      }}
-    >
-      <button className="room-button">Find rooms</button>
-    </span>
-  );
-}

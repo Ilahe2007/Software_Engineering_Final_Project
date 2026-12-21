@@ -1,3 +1,4 @@
+import { ActionLabel } from "../../shared/action-label";
 import Link from "next/link";
 
 export function PublishConfirmation({
@@ -59,10 +60,12 @@ export function PublishConfirmation({
             disabled={pending || !ready}
             onClick={onPublish}
           >
-            {pending ? "Publishing…" : "Confirm publish"}
+            <ActionLabel icon="publish">
+              {pending ? "Publishing…" : "Confirm publish"}
+            </ActionLabel>
           </button>
           <button disabled={pending} onClick={onBack}>
-            Back to review
+            <ActionLabel leading icon="back">Back to review</ActionLabel>
           </button>
         </div>
       )}

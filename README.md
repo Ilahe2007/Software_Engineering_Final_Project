@@ -60,12 +60,20 @@ Everyone can browse rooms; only admins can change them. All paths start with `/a
 
 **Filters for `GET /rooms`** (they can be combined, upper/lower case does not matter):
 
-| Filter         | Example                         | Meaning                          |
-| -------------- | ------------------------------- | -------------------------------- |
-| `building`     | `building=B`                    | Rooms in building B              |
-| `min_capacity` | `min_capacity=30`               | At least 30 seats                |
-| `room_type`    | `room_type=lab`                 | Only labs                        |
-| `equipment`    | `equipment=projector,computers` | Rooms that have **all** of these |
+| Filter         | Example                         | Meaning                                                        |
+| -------------- | ------------------------------- | -------------------------------------------------------------- |
+| `building`     | `building=B`                    | Rooms in building B                                            |
+| `min_capacity` | `min_capacity=30`               | At least 30 seats                                              |
+| `room_type`    | `room_type=lab`                 | Only labs                                                      |
+| `equipment`    | `equipment=projector,computers` | Each item is a separate requirement                            |
+| `match`        | `match=or,and`                  | One operator per gap, or a single operator for all gaps. Defaults to `and`. |
+
+In Room Finder, click the **AND** or **OR** between two filters to change
+how they combine. OR groups alternatives inside a green outline. AND requires
+every group to match. The API reads building, minimum seats, room type and
+each equipment item in that order, skipping empty fields. For example,
+`building=B&room_type=lab&equipment=projector&match=or,and` finds rooms
+in building B or labs elsewhere, all with a projector. Date and time always apply.
 
 A room type or a piece of equipment cannot be deleted while a room still uses it.
 

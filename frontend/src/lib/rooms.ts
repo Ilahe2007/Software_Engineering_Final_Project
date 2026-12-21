@@ -34,6 +34,8 @@ export function roomFilters(query: Query) {
     if (typeof value === "string" && value.trim())
       filters.set(key, value.trim());
   }
+  if (typeof query.match === "string" && /^(and|or)(,(and|or))*$/i.test(query.match))
+    filters.set("match", query.match.toLowerCase());
   if (!filters.has("date")) filters.set("date", campusTime().slice(0, 10));
   return filters;
 }
