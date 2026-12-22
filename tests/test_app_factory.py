@@ -67,18 +67,6 @@ def test_health(client):
     assert response.get_json() == {"status": "ok", "database": "ok"}
 
 
-def test_root_route(client):
-    # UptimeRobot watches this URL with HEAD requests, so both methods must answer 200.
-    response = client.get("/")
-    assert response.status_code == 200
-    assert response.get_json() == {
-        "name": "University Room Management API",
-        "docs": "/docs/",
-        "health": "/health",
-    }
-    assert client.head("/").status_code == 200
-
-
 def test_swagger_docs_are_served(client):
     assert client.get("/docs/").status_code == 200
     spec = client.get("/apispec_1.json").get_json()

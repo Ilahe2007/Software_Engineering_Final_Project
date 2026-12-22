@@ -1,4 +1,4 @@
-from flask import jsonify
+from flask import current_app, jsonify
 from sqlalchemy import text
 
 from ..extensions import db
@@ -14,7 +14,12 @@ def index():
       200:
         description: Name of the API and where the docs are.
     """
-    return jsonify(name="University Room Management API", docs="/docs/", health="/health")
+    return jsonify(
+        name="University Room Management API",
+        version=current_app.config["APP_VERSION"],
+        docs="/docs/",
+        health="/health",
+    )
 
 
 @bp.get("/health")
