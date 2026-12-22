@@ -450,13 +450,20 @@ flowchart LR
 
 ## Demo video
 
-**Video link:** _Pending final team montage (will be added before submission)._
+**Video link:** [YouTube (unlisted)](https://youtu.be/GGbdGz6OdPw) · [Google Drive backup](https://drive.google.com/drive/folders/1jdf1BfbHGp_98fbdnSpTdUVXqEFCKBej?usp=sharing) — 14:58, 1080p. Timestamps in the YouTube description are clickable.
 
-| Timestamp | Segment | Presenter | Topics |
+**Team:** Ilaha Algayeva, Teymur Alasgarov, Said Aghamaliyev, Bahruz Hajiyev, Javid Bayramli
+
+| Timestamp | PW | What is shown | Presenter |
 | --- | --- | --- | --- |
-| `00:00` | Segment 0 & 1 | Ilaha Algayeva | Project intro, repository workflow, branch protection, Rooms & Availability |
-| `TBD` | Segment 2 | Bahruz Hajiyev | Database migrations, UFAZ seeding, local Flask endpoints, Swagger UI & Docker |
-| `TBD` | Segment 3 | Javid Bayramli | Auth security, Bookings, automated tests, CI pipeline & Postgres race tests |
-| `TBD` | Segment 4 | Said Aghamaliyev | Schedule Engine, conflict reporting, benchmark & CD (GHCR) |
-| `TBD` | Segment 5 & 6 | Teymur Alasgarov | Events, notifications/audit, Next.js frontend, Render deployment & monitoring |
-| `TBD` | Segment 7 | Bahruz Hajiyev | Team contributions & key lessons learned |
+| `00:00` | – | Segment 0 – Introduction: team, what the app does, CI/CD pipeline diagram | Ilaha Algayeva |
+| `01:37` | PW#1 | Segment 1 – Repository tour: branches, pull requests, commit history, branch protection | Ilaha Algayeva |
+| `03:17` | PW#2 | Segment 2 – Flask app running locally: migrations, seeding, static and dynamic routes, Swagger UI | Bahruz Hajiyev |
+| `04:36` | PW#5 | Segment 2 – Docker: `Dockerfile`, `docker build`, `docker run` | Bahruz Hajiyev |
+| `05:25` | PW#3 | Segment 3 – Tests: pytest suite, a test broken on purpose and fixed | Said Aghamaliyev |
+| `06:43` | Bonus | Segment 4 – Design patterns in the code | Said Aghamaliyev |
+| `07:56` | PW#4, PW#6, PW#7 | Segment 5 – Commit to production, one continuous take: PR and CI checks (`09:23`), CD publishes the image to GHCR (`10:17`), Render auto-deploys (`10:30`), change visible on the live URL (`10:46`) | Teymur Alasgarov |
+| `10:58` | PW#8 | Segment 6 – Failure and recovery, one continuous take: deliberate break, Render logs, UptimeRobot alert, rollback | Javid Bayramli |
+| `14:19` | – | Segment 7 – Wrap-up: who did what, lessons learned | Bahruz Hajiyev |
+
+Segments 5 and 6 are uncut; waiting time during builds and deploys is sped up.
